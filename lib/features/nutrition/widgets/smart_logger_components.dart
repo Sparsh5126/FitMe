@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:fitme/core/theme/app_theme.dart';
+import 'package:fitme/core/theme/managers/theme_manager.dart';
+import 'package:fitme/core/theme/app_text_styles.dart';
 import 'package:fitme/features/insights/services/ai_usage_service.dart';
 import 'package:fitme/core/widgets/oil_level_selector.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
@@ -174,32 +176,33 @@ class EmptyChat extends StatelessWidget {
   const EmptyChat({super.key});
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-    physics: const BouncingScrollPhysics(),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Center(child: Text('🧙', style: TextStyle(fontSize: 44))),
-        const SizedBox(height: 12),
-        const Center(
-          child: Text(
-            'Smart Logger',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
+  Widget build(BuildContext context) {
+    final theme = ThemeManager.instance.activeTheme;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      physics: const BouncingScrollPhysics(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Center(child: Text('🧙', style: TextStyle(fontSize: 44))),
+          const SizedBox(height: 12),
+          Center(
+            child: Text(
+              'Smart Logger',
+              style: theme.textStyles.subheading.copyWith(
+                fontSize: 18,
+                color: theme.colors.textPrimary,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Center(
-          child: Text(
-            'Describe meals in plain language — I\'ll find them.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+          const SizedBox(height: 4),
+          Center(
+            child: Text(
+              'Describe meals in plain language — I\'ll find them.',
+              textAlign: TextAlign.center,
+              style: theme.textStyles.bodySecondary,
+            ),
           ),
-        ),
         const SizedBox(height: 20),
         const HintSection(
           icon: '🍽️',
@@ -233,6 +236,7 @@ class EmptyChat extends StatelessWidget {
       ],
     ),
   );
+}
 }
 
 class HintSection extends StatelessWidget {

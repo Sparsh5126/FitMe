@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:fitme/core/theme/models/theme_config.dart';
 
 /// FitMe Default Theme - Generated from current app styling
@@ -116,80 +117,105 @@ class FitMeDefaultTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: colors.backgroundPrimary,
         elevation: 0,
-        titleTextStyle: TextStyle(
+        titleTextStyle: GoogleFonts.sora(
           color: colors.textPrimary,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
           fontSize: typo.titleLargeSize,
-          fontFamily: typo.fontFamily,
+          letterSpacing: -0.3,
         ),
         iconTheme: IconThemeData(color: colors.textPrimary),
       ),
       textTheme: TextTheme(
-        displayLarge: TextStyle(
+        displayLarge: GoogleFonts.sora(
           color: colors.textPrimary,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w800,
           fontSize: typo.displayLargeSize,
-          fontFamily: typo.fontFamily,
+          letterSpacing: -1.2,
+          height: 1.15,
         ),
-        displayMedium: TextStyle(
+        displayMedium: GoogleFonts.sora(
           color: colors.textPrimary,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w800,
           fontSize: typo.displayMediumSize,
-          fontFamily: typo.fontFamily,
+          letterSpacing: -1.0,
+          height: 1.15,
         ),
-        headlineLarge: TextStyle(
+        displaySmall: GoogleFonts.sora(
           color: colors.textPrimary,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
+          fontSize: 36,
+          letterSpacing: -0.8,
+          height: 1.2,
+        ),
+        headlineLarge: GoogleFonts.sora(
+          color: colors.textPrimary,
+          fontWeight: FontWeight.w700,
           fontSize: typo.headlineLargeSize,
-          fontFamily: typo.fontFamily,
+          letterSpacing: -0.6,
+          height: 1.2,
         ),
-        headlineMedium: TextStyle(
+        headlineMedium: GoogleFonts.sora(
           color: colors.textPrimary,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
           fontSize: typo.headlineMediumSize,
-          fontFamily: typo.fontFamily,
+          letterSpacing: -0.4,
+          height: 1.25,
         ),
-        titleLarge: TextStyle(
+        headlineSmall: GoogleFonts.sora(
           color: colors.textPrimary,
-          fontWeight: FontWeight.bold,
-          fontSize: typo.titleLargeSize,
-          fontFamily: typo.fontFamily,
+          fontWeight: FontWeight.w600,
+          fontSize: 20,
+          letterSpacing: -0.2,
+          height: 1.3,
         ),
-        titleMedium: TextStyle(
+        titleLarge: GoogleFonts.sora(
+          color: colors.textPrimary,
+          fontWeight: FontWeight.w700,
+          fontSize: typo.titleLargeSize,
+          letterSpacing: -0.3,
+          height: 1.3,
+        ),
+        titleMedium: GoogleFonts.inter(
           color: colors.textPrimary,
           fontSize: typo.titleMediumSize,
-          fontFamily: typo.fontFamily,
+          fontWeight: FontWeight.w600,
+          height: 1.35,
         ),
-        titleSmall: TextStyle(
+        titleSmall: GoogleFonts.inter(
           color: colors.textPrimary,
           fontSize: typo.titleSmallSize,
-          fontFamily: typo.fontFamily,
+          fontWeight: FontWeight.w500,
+          height: 1.35,
         ),
-        bodyLarge: TextStyle(
+        bodyLarge: GoogleFonts.inter(
           color: colors.textPrimary,
           fontSize: typo.bodyLargeSize,
-          fontFamily: typo.fontFamily,
+          fontWeight: FontWeight.w400,
+          height: 1.5,
         ),
-        bodyMedium: TextStyle(
+        bodyMedium: GoogleFonts.inter(
           color: colors.textSecondary,
           fontSize: typo.bodyMediumSize,
-          fontFamily: typo.fontFamily,
+          fontWeight: FontWeight.w400,
+          height: 1.45,
         ),
-        bodySmall: TextStyle(
+        bodySmall: GoogleFonts.inter(
           color: colors.textSecondary,
           fontSize: typo.bodySmallSize,
-          fontFamily: typo.fontFamily,
+          fontWeight: FontWeight.w400,
+          height: 1.4,
         ),
-        labelLarge: TextStyle(
+        labelLarge: GoogleFonts.inter(
           color: colors.textPrimary,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
           fontSize: typo.labelLargeSize,
-          fontFamily: typo.fontFamily,
+          height: 1.2,
         ),
-        labelMedium: TextStyle(
+        labelMedium: GoogleFonts.inter(
           color: colors.textSecondary,
           fontSize: typo.labelMediumSize,
-          fontFamily: typo.fontFamily,
+          fontWeight: FontWeight.w600,
+          height: 1.2,
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -200,9 +226,10 @@ class FitMeDefaultTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(theme.radius.lg),
           ),
-          textStyle: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontFamily: typo.fontFamily,
+          textStyle: GoogleFonts.inter(
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+            letterSpacing: 0.2,
           ),
         ),
       ),
@@ -213,22 +240,21 @@ class FitMeDefaultTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(theme.radius.lg),
           ),
-          textStyle: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontFamily: typo.fontFamily,
+          textStyle: GoogleFonts.inter(
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+            letterSpacing: 0.2,
           ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colors.surfacePrimary,
-        labelStyle: TextStyle(
+        labelStyle: GoogleFonts.inter(
           color: colors.textSecondary,
-          fontFamily: typo.fontFamily,
         ),
-        hintStyle: TextStyle(
+        hintStyle: GoogleFonts.inter(
           color: colors.textSecondary,
-          fontFamily: typo.fontFamily,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(theme.radius.md),
@@ -254,14 +280,28 @@ class FitMeDefaultTheme {
       dividerTheme: DividerThemeData(color: colors.surfaceBorder, thickness: 1),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: colors.surfacePrimary,
-        contentTextStyle: TextStyle(
+        contentTextStyle: GoogleFonts.inter(
           color: colors.textPrimary,
-          fontFamily: typo.fontFamily,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(theme.radius.md),
         ),
         behavior: SnackBarBehavior.floating,
+      ),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: colors.backgroundPrimary,
+        selectedItemColor: colors.accent,
+        unselectedItemColor: colors.textSecondary,
+        selectedLabelStyle: GoogleFonts.inter(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.1,
+        ),
+        unselectedLabelStyle: GoogleFonts.inter(
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.1,
+        ),
       ),
     );
   }

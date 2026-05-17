@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import 'package:fitme/core/theme/managers/theme_manager.dart';
+import 'package:fitme/core/theme/app_text_styles.dart';
 import 'package:fitme/core/models/user_profile.dart';
 import 'package:fitme/features/dashboard/providers/user_provider.dart';
 import 'package:fitme/features/nutrition/providers/nutrition_provider.dart';
@@ -215,21 +216,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 children: [
                                   Text(
                                     'FitMe',
-                                    style: TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w900,
-                                      color: theme.colors.textPrimary,
-                                      letterSpacing: -0.5,
-                                    ),
+                                    style: theme.textStyles.logo.copyWith(fontSize: 24),
                                   ),
                                   Text(
                                     _logoOffset < 0.5
                                         ? ' Exercise? →'
                                         : '← Macros? ',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: theme.colors.textSecondary,
-                                    ),
+                                    style: theme.textStyles.caption.copyWith(fontSize: 10),
                                   ),
                                 ],
                               ),
@@ -549,9 +542,8 @@ class _FoodPage extends ConsumerWidget {
             padding: EdgeInsets.only(left: theme.spacing.lg),
             child: Text(
               'SMART LOGGER',
-              style: TextStyle(
+              style: theme.textStyles.subheading.copyWith(
                 fontSize: 12,
-                fontWeight: FontWeight.bold,
                 color: theme.colors.textSecondary,
                 letterSpacing: 1.2,
               ),
@@ -592,8 +584,7 @@ class _FoodPage extends ConsumerWidget {
                           Expanded(
                             child: Text(
                               'Type or Speak to log food...',
-                              style: TextStyle(
-                                color: theme.colors.textSecondary,
+                              style: theme.textStyles.bodySecondary.copyWith(
                                 fontSize: 14,
                               ),
                             ),

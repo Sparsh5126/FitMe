@@ -244,10 +244,11 @@ _MenuTile(
 ✨ **Zero Hardcoded Colors:** Completely eliminated rigid, legacy `AppTheme` properties from the UI.
 ✨ **Fully Dynamic Theme Engine:** Real-time theme changes take effect instantaneously across the entire app without requiring restarts.
 ✨ **Aesthetic Brilliance:** Introduced new highly polished theme presets like *Space Nebula*, *Golden Sunrise*, and *AMOLED Crimson*.
+✨ **Premium Typography Engine:** Refactored the entire app typography to use a gorgeous, modern hierarchy featuring **Sora** (for logo, titles, and major headings with premium tight tracking) and **Inter** (for body text, stats, buttons, nav, cards, etc.).
 ✨ **Extensible & Model-Friendly:** Developers and external models can now craft new custom themes via the standard JSON template.
 
 ---
 
 **Last Updated:** 2026-05-17
 **Migration Lead:** Antigravity (Google DeepMind pair-programmer)
-**Version:** 2.0.0
+**Version:** 2.1.0

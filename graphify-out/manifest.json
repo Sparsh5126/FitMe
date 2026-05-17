@@ -1,4 +1,8 @@
 {
+  "D:\\fitme\\fix_const.py": {
+    "mtime": 1779017857.3297718,
+    "hash": "f4f682ed5ee1f2bbb8b4aab0498c1985"
+  },
   "D:\\fitme\\android\\build.gradle.kts": {
     "mtime": 1777660044.1055164,
     "hash": "73409af4ba6ba4d86e9151edd57572f0"
@@ -52,8 +56,8 @@
     "hash": "f656fc4b0e1214580f1ae8b63a75486a"
   },
   "D:\\fitme\\lib\\main.dart": {
-    "mtime": 1778662038.5989244,
-    "hash": "7ce2fc73b81e8ac7a64d700be8baf7cc"
+    "mtime": 1779018765.5742083,
+    "hash": "91b025f2745e63680d728d26df89e3fb"
   },
   "D:\\fitme\\lib\\core\\models\\exercise.dart": {
     "mtime": 1778662037.8978279,
@@ -68,56 +72,60 @@
     "hash": "c2eec00efa883ed80b54d636018cbf3a"
   },
   "D:\\fitme\\lib\\core\\theme\\app_theme.dart": {
-    "mtime": 1778662037.910404,
-    "hash": "c116e4069c90cbe91f8cd0a2a00f7795"
+    "mtime": 1779018042.9496744,
+    "hash": "bccc77a7ab8c6cb100c3c6b6fdadfe9c"
   },
   "D:\\fitme\\lib\\core\\theme\\MIGRATION_GUIDE.dart": {
-    "mtime": 1778662038.6812613,
-    "hash": "3d0b8a2e8f32a11514343077a7f71565"
+    "mtime": 1779018042.9470828,
+    "hash": "6fa0bbfd4010faba55fa194a2f153d57"
   },
   "D:\\fitme\\lib\\core\\theme\\managers\\theme_manager.dart": {
-    "mtime": 1778662038.6812613,
-    "hash": "2be822d1daea61b959a49bd871ca4e39"
+    "mtime": 1779018042.9547803,
+    "hash": "e2897b2522f3bd9c158224ce89836585"
   },
   "D:\\fitme\\lib\\core\\theme\\models\\theme_config.dart": {
-    "mtime": 1778662038.6855855,
-    "hash": "a6c30b7cae62e34797b2870a3c27e9a5"
+    "mtime": 1779018042.9626272,
+    "hash": "e81c48776343c53e8b693032cb7aa86c"
   },
   "D:\\fitme\\lib\\core\\theme\\providers\\theme_provider.dart": {
-    "mtime": 1778662038.6860883,
-    "hash": "d4bdf7d184857c76447fb083254b1660"
+    "mtime": 1779018756.5978174,
+    "hash": "4f68cc9316cc5ccc21a5b3b0c711f6f7"
   },
   "D:\\fitme\\lib\\core\\theme\\themes\\fitme_default_theme.dart": {
-    "mtime": 1778662038.6860883,
-    "hash": "53d898de736905142f14324e1db2fcd2"
+    "mtime": 1779018042.979239,
+    "hash": "b213d293bd924badb16dd5d25c989d6a"
+  },
+  "D:\\fitme\\lib\\core\\theme\\themes\\fitme_ocean_theme.dart": {
+    "mtime": 1779018042.9825492,
+    "hash": "67ba776eea9209dad763267060570580"
   },
   "D:\\fitme\\lib\\core\\widgets\\goal_pace_slider.dart": {
-    "mtime": 1778662037.910404,
-    "hash": "4e3102792e1a45c1dde9ef8c18db601f"
+    "mtime": 1779018042.9927588,
+    "hash": "05930fa2ab7857268cec4a40a87c7453"
   },
   "D:\\fitme\\lib\\core\\widgets\\oil_level_selector.dart": {
     "mtime": 1778662037.9273312,
     "hash": "353e3b1df0d8aa6a662be1025af202e0"
   },
   "D:\\fitme\\lib\\core\\widgets\\themed_components.dart": {
-    "mtime": 1778662038.6860883,
-    "hash": "d450dd676c19f21b8eb227a7494dda02"
+    "mtime": 1779018043.0012875,
+    "hash": "b4bd276f0a66cc5a61b1b8dd89ff8b97"
   },
   "D:\\fitme\\lib\\features\\app_shell.dart": {
-    "mtime": 1778662037.9273312,
-    "hash": "7b5cc11b421104837c95741818b45adc"
+    "mtime": 1779018043.0082102,
+    "hash": "cb9e3da75576d0f310e51cb6935409a0"
   },
   "D:\\fitme\\lib\\features\\auth\\providers\\auth_provider.dart": {
-    "mtime": 1778662037.942465,
-    "hash": "9695c0189ae87a37527791da4d07b565"
+    "mtime": 1779018043.0144467,
+    "hash": "323c4c08b38580fc1dc62cf1f9d40cb9"
   },
   "D:\\fitme\\lib\\features\\auth\\screens\\login_screen.dart": {
-    "mtime": 1778662037.95099,
-    "hash": "3e2425486cd4384fedc2bd29649d193e"
+    "mtime": 1779018043.0275853,
+    "hash": "bc74227f00d13af1adad39ccccaa18ca"
   },
   "D:\\fitme\\lib\\features\\auth\\screens\\signup_screen.dart": {
-    "mtime": 1778662037.9583535,
-    "hash": "666c13fd42f4c0ced31e3dddcbddadad"
+    "mtime": 1779018043.0344906,
+    "hash": "b23cc397569fc3d0527b4c092a2b9aeb"
   },
   "D:\\fitme\\lib\\features\\auth\\services\\auth_service.dart": {
     "mtime": 1778662037.9662988,
@@ -128,52 +136,52 @@
     "hash": "7b676b770ef507bb24fbc06ed67c056a"
   },
   "D:\\fitme\\lib\\features\\auth\\widgets\\migration_dialog.dart": {
-    "mtime": 1778662037.9779909,
-    "hash": "31c9cc231fe62d7119e180deffe86a12"
+    "mtime": 1779012616.1237652,
+    "hash": "072276ac714a4ef80f582e23dc3574bd"
   },
   "D:\\fitme\\lib\\features\\backup\\screens\\backup_settings_screen.dart": {
-    "mtime": 1778662037.9779909,
-    "hash": "75c22b76019ddb6cf741c5ebe340fbe2"
+    "mtime": 1779018043.065078,
+    "hash": "f669d5e0d457a9ad3d87f0ceb732656a"
   },
   "D:\\fitme\\lib\\features\\backup\\services\\backup_service.dart": {
-    "mtime": 1778662037.994264,
-    "hash": "23ea890d4ae21626076927c33d5b7227"
+    "mtime": 1779018043.0724003,
+    "hash": "7a069865d78b3511ba7435d6601662cd"
   },
   "D:\\fitme\\lib\\features\\dashboard\\providers\\user_provider.dart": {
     "mtime": 1778662038.002117,
     "hash": "1998c7854c1ae6598ff4b07f4edbc115"
   },
   "D:\\fitme\\lib\\features\\fitpoints\\fitpoints.dart": {
-    "mtime": 1778439382.1745186,
-    "hash": "a0e8cde10b1f61edda8ae893e0c68b3d"
+    "mtime": 1779018043.082728,
+    "hash": "ddf5d849ecbf2d1d74e836a9b9d13903"
   },
   "D:\\fitme\\lib\\features\\fitpoints\\models\\fitpoints_models.dart": {
-    "mtime": 1778662038.0129404,
-    "hash": "67f4a5677d63a0b0269028f800ee2619"
+    "mtime": 1779018043.0935767,
+    "hash": "b103f1a98c249fde590d3d1581daa8bb"
   },
   "D:\\fitme\\lib\\features\\fitpoints\\providers\\fitpoints_provider.dart": {
-    "mtime": 1778662038.0219002,
-    "hash": "2a7f3d2aa6d432033008b1ec313b8de4"
+    "mtime": 1779018043.1016653,
+    "hash": "4431e332550490160d8d37b791386e5a"
   },
   "D:\\fitme\\lib\\features\\fitpoints\\services\\challenge_service.dart": {
-    "mtime": 1778439393.7662747,
-    "hash": "b1f2db7640278b7bb81c9579ee7e6f49"
+    "mtime": 1779018043.116379,
+    "hash": "75e36735953d678d678ee9da66c2ea06"
   },
   "D:\\fitme\\lib\\features\\fitpoints\\services\\consistency_engine.dart": {
-    "mtime": 1778662038.0219002,
-    "hash": "df948e1695afc8e9ffaa4b22b13cd145"
+    "mtime": 1779018043.1227448,
+    "hash": "fa3c4b47cc3bc69fcb6b8f77fe668a61"
   },
   "D:\\fitme\\lib\\features\\fitpoints\\services\\fitpoints_service.dart": {
-    "mtime": 1778662038.034575,
-    "hash": "da18df8720d8f497a732a443ed073c96"
+    "mtime": 1779018043.1288302,
+    "hash": "067bfcae69f203041cd9132551280abc"
   },
   "D:\\fitme\\lib\\features\\fitpoints\\services\\momentum_service.dart": {
-    "mtime": 1778662038.0379567,
-    "hash": "36030d0411077f37722b3d99ede1f060"
+    "mtime": 1779018043.1319468,
+    "hash": "daacd26ac007fe0d30812b478642d341"
   },
   "D:\\fitme\\lib\\features\\gamification\\screens\\wrapped_screen.dart": {
-    "mtime": 1778662038.0379567,
-    "hash": "33694a4c9098ac2cb79ae138abb882c1"
+    "mtime": 1779018043.1471612,
+    "hash": "24157d3d743efcfd7927670c9e5d5383"
   },
   "D:\\fitme\\lib\\features\\gamification\\services\\insights_aggregation_service.dart": {
     "mtime": 1778662038.0535939,
@@ -184,20 +192,20 @@
     "hash": "2dc031caa5d9cbb22ad3a02a585f67ca"
   },
   "D:\\fitme\\lib\\features\\insights\\screens\\diet_analysis_screen.dart": {
-    "mtime": 1778662038.0720048,
-    "hash": "b6d0fc36e6d5b408f53b1a0ab823947a"
+    "mtime": 1779018043.1685007,
+    "hash": "92012feaf8a613c64c4e85f1963141c8"
   },
   "D:\\fitme\\lib\\features\\insights\\screens\\diet_plan_screen.dart": {
-    "mtime": 1778662038.0760238,
-    "hash": "10baf3f73ceaab57697b03bb05f8ba1f"
+    "mtime": 1779018043.178064,
+    "hash": "951cf272deef90a990296423bf79eff7"
   },
   "D:\\fitme\\lib\\features\\insights\\screens\\insights_screen.dart": {
-    "mtime": 1778662038.0846612,
-    "hash": "1b3725a9e3bd5ff92c35426eb8b5c814"
+    "mtime": 1779018043.1979666,
+    "hash": "88289527fb6c95c08101aedd6d5376fb"
   },
   "D:\\fitme\\lib\\features\\insights\\services\\ai_usage_service.dart": {
-    "mtime": 1778662038.091981,
-    "hash": "31033929a79d627eaf44a727b6a5bce2"
+    "mtime": 1779018043.204736,
+    "hash": "e979fdba51528d2fc9e4f6ad59fc7573"
   },
   "D:\\fitme\\lib\\features\\insights\\services\\diet_analysis_service.dart": {
     "mtime": 1778662038.1004808,
@@ -212,20 +220,24 @@
     "hash": "ca15691e2e66e2471a85298b3f817b44"
   },
   "D:\\fitme\\lib\\features\\integrations\\screens\\integrations_screen.dart": {
-    "mtime": 1778662038.116597,
-    "hash": "5533413137011e8e8b806cbf3efa6005"
+    "mtime": 1779018043.2314684,
+    "hash": "6acd422d499fcb23351639160604b7be"
   },
   "D:\\fitme\\lib\\features\\integrations\\services\\health_sync_service.dart": {
-    "mtime": 1778662038.132694,
-    "hash": "f00a5c167bd90a8354a57e276b795827"
+    "mtime": 1779018043.2402387,
+    "hash": "a167030cbaf586c6c24928f59fa1f02a"
   },
   "D:\\fitme\\lib\\features\\menu\\screens\\menu_screen.dart": {
-    "mtime": 1778662038.1362314,
-    "hash": "711f1d4d36243983c276da26afa41649"
+    "mtime": 1779018043.2541573,
+    "hash": "cdecae1cbc5c4de34ec0c3f47f956579"
   },
   "D:\\fitme\\lib\\features\\menu\\screens\\settings_screen.dart": {
-    "mtime": 1778662038.1362314,
-    "hash": "36de69c044c8fed2881801d3407c3b09"
+    "mtime": 1779018746.9313898,
+    "hash": "8d2e14401cee8e0a1d5d4f27b869a100"
+  },
+  "D:\\fitme\\lib\\features\\menu\\screens\\theme_selector_screen.dart": {
+    "mtime": 1779018043.2687078,
+    "hash": "116ac0a17d0046b2c4df32f0bbfdffee"
   },
   "D:\\fitme\\lib\\features\\notifications\\notification_service.dart": {
     "mtime": 1778662038.1565502,
@@ -240,12 +252,12 @@
     "hash": "55b0ed43b54445dba2e7cfee6d7ff041"
   },
   "D:\\fitme\\lib\\features\\nutrition\\models\\parsed_meal.dart": {
-    "mtime": 1778662038.1709201,
-    "hash": "86cfc0304d3d9a6f56897a3c14108237"
+    "mtime": 1779018043.2855744,
+    "hash": "69c43bd7b12eaf61a3bc80131d9359b3"
   },
   "D:\\fitme\\lib\\features\\nutrition\\providers\\nutrition_provider.dart": {
-    "mtime": 1778662038.1835392,
-    "hash": "cedc52b6bf72f275b570d40a020d90e9"
+    "mtime": 1779018043.3007867,
+    "hash": "2b578ece85d4d922afe79871dfe74f6f"
   },
   "D:\\fitme\\lib\\features\\nutrition\\providers\\oil_level_provider.dart": {
     "mtime": 1778662038.3798065,
@@ -256,24 +268,24 @@
     "hash": "344069bf77169381f5269e8bea4a83b8"
   },
   "D:\\fitme\\lib\\features\\nutrition\\screens\\favorites_screen.dart": {
-    "mtime": 1778662038.3984542,
-    "hash": "9b8bfbd8df3993e8e3bed39b1519fc6c"
+    "mtime": 1779018043.3201377,
+    "hash": "04cc64f6cbeee77188ec6b5184c2f443"
   },
   "D:\\fitme\\lib\\features\\nutrition\\screens\\food_details_screen.dart": {
-    "mtime": 1778662038.4070313,
-    "hash": "2ab1f04ee21fb16317d89943de1c431e"
+    "mtime": 1779018043.3354425,
+    "hash": "f2963713a4a0dd0bd3b2b72a8329346e"
   },
   "D:\\fitme\\lib\\features\\nutrition\\screens\\home_screen.dart": {
-    "mtime": 1778662038.4146092,
-    "hash": "65284326867f5474d7a2eb40b1864673"
+    "mtime": 1779018043.37504,
+    "hash": "4e20bfab2d43d087774e62cbdfb6ebde"
   },
   "D:\\fitme\\lib\\features\\nutrition\\screens\\macro_detail_screen.dart": {
-    "mtime": 1778662038.4216385,
-    "hash": "a81a0f6169856af3736b9ea58f484673"
+    "mtime": 1779018043.3880098,
+    "hash": "5cb29f3c176be55ed8b02ae9066145f8"
   },
   "D:\\fitme\\lib\\features\\nutrition\\screens\\quantity_selection_screen.dart": {
-    "mtime": 1778662038.4288785,
-    "hash": "d8cc52b08b7c1647d6dee8d4656ece0b"
+    "mtime": 1779017706.354906,
+    "hash": "358b90335710b241b13dca2d3a5c1e4e"
   },
   "D:\\fitme\\lib\\features\\nutrition\\services\\custom_meal_service.dart": {
     "mtime": 1778662038.4355974,
@@ -296,40 +308,40 @@
     "hash": "90912c825a9d86e9b0f298d648542d31"
   },
   "D:\\fitme\\lib\\features\\nutrition\\services\\migration_service.dart": {
-    "mtime": 1778662038.473986,
-    "hash": "99b43352ec37164fc820192b38543700"
+    "mtime": 1779018043.4285169,
+    "hash": "aea89fc31cc7df3e190b1f805f4b2e11"
   },
   "D:\\fitme\\lib\\features\\nutrition\\widgets\\barcode_scanner_screen.dart": {
-    "mtime": 1778662038.480371,
-    "hash": "fae654e1f5dc35491732f42bff70abcb"
+    "mtime": 1779017706.354906,
+    "hash": "793727b477a5301c85a88bf6c2c70569"
   },
   "D:\\fitme\\lib\\features\\nutrition\\widgets\\custom_meal_form.dart": {
-    "mtime": 1778662038.487917,
-    "hash": "ed27644c6ed391bde1fe7d20611a2907"
+    "mtime": 1779018043.4632015,
+    "hash": "48fed9d95537b22da24b21a1357ffeb3"
   },
   "D:\\fitme\\lib\\features\\nutrition\\widgets\\log_sheet.dart": {
-    "mtime": 1778662038.4953525,
-    "hash": "db5286977530ed42dd77ac85067b82ec"
+    "mtime": 1779018043.4746995,
+    "hash": "45bccda2455c0cb69827c3e8a7b70202"
   },
   "D:\\fitme\\lib\\features\\nutrition\\widgets\\smart_food_card.dart": {
-    "mtime": 1778662038.505101,
-    "hash": "75f519d2b313cbf19481dfd6c7a5cc34"
+    "mtime": 1779017641.0988152,
+    "hash": "96b5621c91ba22b033ccba9288cd0680"
   },
   "D:\\fitme\\lib\\features\\nutrition\\widgets\\smart_logger_components.dart": {
-    "mtime": 1778662038.6860883,
-    "hash": "8807555532ca87adbe6568499fc74e86"
+    "mtime": 1779019124.9457886,
+    "hash": "40a15f52316b4aefa1e105797facdf87"
   },
   "D:\\fitme\\lib\\features\\nutrition\\widgets\\smart_logger_sheet.dart": {
-    "mtime": 1778662038.5121014,
-    "hash": "7d14b7c8972d5b46d850e965c6d2af66"
+    "mtime": 1779018043.5252366,
+    "hash": "2a35d75e4fa2dd622f29bcbd4713d531"
   },
   "D:\\fitme\\lib\\features\\onboarding\\onboarding_screen.dart": {
-    "mtime": 1778662038.5192187,
-    "hash": "c2776338fd2e021a035cec90f0e51c17"
+    "mtime": 1779018043.5458732,
+    "hash": "71e5ba34fb025f8c486f6c6852a0c900"
   },
   "D:\\fitme\\lib\\features\\profile\\screens\\profile_screen.dart": {
-    "mtime": 1778662038.5260446,
-    "hash": "39cc0330b6218dfd9e216507d78379aa"
+    "mtime": 1779018346.128639,
+    "hash": "d32bd083d6f4ac828fddbb2c6aab377a"
   },
   "D:\\fitme\\lib\\features\\rebalancer\\services\\rebalancer_service.dart": {
     "mtime": 1778662038.533138,
@@ -348,24 +360,24 @@
     "hash": "abd8fa810cfe135af92a8b0ea50f9d8a"
   },
   "D:\\fitme\\lib\\features\\recipes\\screens\\recipes_screen.dart": {
-    "mtime": 1778662038.5678556,
-    "hash": "f114f46604badfc8dd8de1485da18643"
+    "mtime": 1779018043.629565,
+    "hash": "b4d074da7370d5cf9a32d3dc5ccc6be8"
   },
   "D:\\fitme\\lib\\features\\recipes\\screens\\recipe_detail_screen.dart": {
-    "mtime": 1778662038.5609193,
-    "hash": "c4f0100f6cfc11dee2950f83c75daee8"
+    "mtime": 1779018043.6213396,
+    "hash": "1962730161ac4a8128459a2d75862e96"
   },
   "D:\\fitme\\lib\\features\\streak\\screens\\streak_screen.dart": {
-    "mtime": 1778662038.5748177,
-    "hash": "6137436c0a08272f57f57e2d8a55d976"
+    "mtime": 1779018043.653608,
+    "hash": "03299bd25b17101946265842ad3e40e2"
   },
   "D:\\fitme\\lib\\features\\workout\\providers\\workout_provider.dart": {
     "mtime": 1778662038.5817773,
     "hash": "207088607558348128dd240b82d60b15"
   },
   "D:\\fitme\\lib\\features\\workout\\repositories\\workout_repository.dart": {
-    "mtime": 1778662038.58869,
-    "hash": "e941e3f094fc23b3c34b90c038272f23"
+    "mtime": 1779018043.668223,
+    "hash": "fef60b03f3437f5e7f776fe3b4b248c4"
   },
   "D:\\fitme\\linux\\flutter\\generated_plugin_registrant.cc": {
     "mtime": 1777231382.6024306,
@@ -479,6 +491,14 @@
     "mtime": 1777117437.7138557,
     "hash": "8514a6a64c1657dbc8349363b495083f"
   },
+  "D:\\fitme\\CREATE_NEW_THEME_PROMPT.md": {
+    "mtime": 1779015675.1064138,
+    "hash": "709f6baece058942c97a23ae38537213"
+  },
+  "D:\\fitme\\CREATE_NEW_THEME_PROMPT_JSON.md": {
+    "mtime": 1779015720.7786658,
+    "hash": "59f0f90edb4d173272a60be91b6587ef"
+  },
   "D:\\fitme\\fitme_broken.md": {
     "mtime": 1778662038.6791532,
     "hash": "c4eb7d6574140756305b4b082f191abc"
@@ -506,6 +526,10 @@
   "D:\\fitme\\flutter_analysis.txt": {
     "mtime": 1778662038.6812613,
     "hash": "29ab5d1bdd37200b1e1f0d8acbe0969a"
+  },
+  "D:\\fitme\\MIGRATION_PROGRESS.md": {
+    "mtime": 1779018078.071533,
+    "hash": "411ed900b775bf4c5f3ac1eb1427dc37"
   },
   "D:\\fitme\\pubspec.yaml": {
     "mtime": 1778662038.609555,
