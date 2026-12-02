@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:fitme/core/ai/ai_key_service.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
 import 'package:fitme/core/models/user_profile.dart';
 
@@ -32,7 +32,7 @@ class DietAnalysisResult {
 }
 
 class DietAnalysisService {
-  static String get _apiKey => dotenv.env['GEMINI_API_KEY'] ?? '';
+  static String get _apiKey => AiKeyService.key ?? '';
 
   static Future<DietAnalysisResult?> analyze7Days(
     List<FoodItem> logs,
@@ -132,14 +132,14 @@ Identify and return exactly these 5 keys in valid JSON format:
 
     for (String model in models) {
       final url =
-          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$_apiKey';
+          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent';
 
       for (int i = 0; i <= delays.length; i++) {
         try {
           final response = await http
               .post(
                 Uri.parse(url),
-                headers: {'Content-Type': 'application/json'},
+                headers: AiKeyService.headers(),
                 body: body,
               )
               // INCREASED TIMEOUT TO 35 SECONDS FOR COMPLEX JSON GENERATION

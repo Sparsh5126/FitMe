@@ -1,65 +1,49 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:fitme/core/storage/local_store.dart';
 import 'package:fitme/core/models/workout.dart';
 import 'package:fitme/core/models/exercise.dart';
 
+/// Workouts and the per-exercise library (with PRs), stored on-device.
 class WorkoutRepository {
-  final _db = FirebaseFirestore.instance;
+  static const _workouts = StoreKeys.workouts;
+  static const _exercises = StoreKeys.exercises;
 
-  String get _uid => FirebaseAuth.instance.currentUser?.uid ?? '';
+  static List<Workout> _toWorkouts(List<Map<String, dynamic>> rows) =>
+      rows.map(Workout.fromMap).toList();
 
-  CollectionReference get _workouts =>
-      _db.collection('users').doc(_uid).collection('workouts');
-
-  CollectionReference get _exercises =>
-      _db.collection('users').doc(_uid).collection('exercises');
+  static List<Exercise> _toExercises(List<Map<String, dynamic>> rows) =>
+      rows.map(Exercise.fromMap).toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
 
   // ─────────────────────────────────────────
   // WORKOUTS
   // ─────────────────────────────────────────
 
-  // Watch active (incomplete) workout for today
+  /// Today's unfinished workout, if any.
   Stream<Workout?> watchActiveWorkout() {
-    final today = _today();
-    return _workouts
-        .where('dateString', isEqualTo: today)
-        .where('isCompleted', isEqualTo: false)
-        .limit(1)
-        .snapshots()
-        .map((snap) {
-          if (snap.docs.isEmpty) return null;
-          return Workout.fromMap(
-            snap.docs.first.data() as Map<String, dynamic>,
-          );
-        });
+    return LocalStore.watch(_workouts).map((rows) {
+      final today = _today();
+      return _toWorkouts(rows)
+          .where((w) => w.dateString == today && !w.isCompleted)
+          .firstOrNull;
+    });
   }
 
   Stream<List<Workout>> watchWorkoutHistory() {
-    return _workouts
-        .where('isCompleted', isEqualTo: true)
-        .orderBy('startTimestamp', descending: true)
-        .limit(50)
-        .snapshots()
-        .map(
-          (snap) => snap.docs
-              .map((d) => Workout.fromMap(d.data() as Map<String, dynamic>))
-              .toList(),
-        );
+    return LocalStore.watch(_workouts).map((rows) {
+      final done = _toWorkouts(rows).where((w) => w.isCompleted).toList()
+        ..sort((a, b) => b.startTimestamp.compareTo(a.startTimestamp));
+      return done.take(50).toList();
+    });
   }
 
   Future<Workout?> getWorkoutById(String id) async {
-    final doc = await _workouts.doc(id).get();
-    if (!doc.exists) return null;
-    return Workout.fromMap(doc.data() as Map<String, dynamic>);
+    final data = await LocalStore.get(_workouts, id);
+    return data == null ? null : Workout.fromMap(data);
   }
 
   Future<List<Workout>> getWorkoutsForDate(String dateString) async {
-    final snap = await _workouts
-        .where('dateString', isEqualTo: dateString)
-        .where('isCompleted', isEqualTo: true)
-        .get();
-    return snap.docs
-        .map((d) => Workout.fromMap(d.data() as Map<String, dynamic>))
+    return _toWorkouts(await LocalStore.all(_workouts))
+        .where((w) => w.dateString == dateString && w.isCompleted)
         .toList();
   }
 
@@ -69,30 +53,29 @@ class WorkoutRepository {
   ) async {
     final startStr = _dateFor(start);
     final endStr = _dateFor(end);
-    final snap = await _workouts
-        .where('dateString', isGreaterThanOrEqualTo: startStr)
-        .where('dateString', isLessThanOrEqualTo: endStr)
-        .get();
-    return snap.docs
-        .map((d) => Workout.fromMap(d.data() as Map<String, dynamic>))
-        .where((w) => w.isCompleted)
+    return _toWorkouts(await LocalStore.all(_workouts))
+        .where(
+          (w) =>
+              w.isCompleted &&
+              w.dateString.compareTo(startStr) >= 0 &&
+              w.dateString.compareTo(endStr) <= 0,
+        )
         .toList();
   }
 
-  // Create new workout session
+  /// Creates a new workout session.
   Future<Workout> createWorkout(String name) async {
     final id = 'workout_${DateTime.now().millisecondsSinceEpoch}';
     final workout = Workout(id: id, name: name, exercises: []);
-    await _workouts.doc(id).set(workout.toMap());
+    await LocalStore.put(_workouts, id, workout.toMap());
     return workout;
   }
 
-  // Save full workout state (called frequently during active session)
-  Future<void> saveWorkout(Workout workout) async {
-    await _workouts.doc(workout.id).set(workout.toMap());
-  }
+  /// Saves full workout state (called often during an active session).
+  Future<void> saveWorkout(Workout workout) =>
+      LocalStore.put(_workouts, workout.id, workout.toMap());
 
-  // Complete workout — calculates totals and saves
+  /// Marks a workout complete, computes totals and updates exercise PRs.
   Future<Workout> completeWorkout(Workout workout) async {
     int totalVolume = 0;
     int totalSets = 0;
@@ -109,74 +92,46 @@ class WorkoutRepository {
       totalSets: totalSets,
     );
 
-    await _workouts.doc(completed.id).set(completed.toMap());
+    await LocalStore.put(_workouts, completed.id, completed.toMap());
 
-    // Update workoutsCompleted counter on user doc
-    await _db.collection('users').doc(_uid).update({
-      'workoutsCompleted': FieldValue.increment(1),
-    });
-
-    // Update PRs for each exercise
     for (final ex in workout.exercises) {
-      await _updateExercisePR(ex.withUpdatedPR());
+      await updateExercisePR(ex.withUpdatedPR());
     }
 
     return completed;
   }
 
-  Future<void> deleteWorkout(String id) async {
-    await _workouts.doc(id).delete();
-  }
+  Future<void> deleteWorkout(String id) => LocalStore.delete(_workouts, id);
 
   // ─────────────────────────────────────────
-  // EXERCISES (persistent across sessions)
-  // Stores per-exercise history and PRs
+  // EXERCISES (persist across sessions; hold PRs)
   // ─────────────────────────────────────────
 
-  Stream<List<Exercise>> watchExerciseLibrary() {
-    return _exercises
-        .orderBy('name')
-        .snapshots()
-        .map(
-          (snap) => snap.docs
-              .map((d) => Exercise.fromMap(d.data() as Map<String, dynamic>))
-              .toList(),
-        );
-  }
+  Stream<List<Exercise>> watchExerciseLibrary() =>
+      LocalStore.watch(_exercises).map(_toExercises);
 
-  Future<List<Exercise>> getExerciseLibrary() async {
-    final snap = await _exercises.orderBy('name').get();
-    return snap.docs
-        .map((d) => Exercise.fromMap(d.data() as Map<String, dynamic>))
-        .toList();
-  }
+  Future<List<Exercise>> getExerciseLibrary() async =>
+      _toExercises(await LocalStore.all(_exercises));
 
-  Future<void> saveExercise(Exercise exercise) async {
-    await _exercises.doc(exercise.id).set(exercise.toMap());
-  }
+  Future<void> saveExercise(Exercise exercise) =>
+      LocalStore.put(_exercises, exercise.id, exercise.toMap());
 
-  Future<void> deleteExercise(String id) async {
-    await _exercises.doc(id).delete();
-  }
+  Future<void> deleteExercise(String id) => LocalStore.delete(_exercises, id);
 
-  // Update progression level when user levels up
-  Future<void> updateProgressionLevel(String exerciseId, int newLevel) async {
-    await _exercises.doc(exerciseId).update({
-      'currentProgressionLevel': newLevel,
-    });
-  }
+  Future<void> updateProgressionLevel(String exerciseId, int newLevel) =>
+      LocalStore.merge(_exercises, exerciseId, {
+        'currentProgressionLevel': newLevel,
+      });
 
-  Future<void> _updateExercisePR(Exercise exercise) async {
-    final existing = await _exercises.doc(exercise.id).get();
-    if (!existing.exists) {
-      await _exercises.doc(exercise.id).set(exercise.toMap());
+  Future<void> updateExercisePR(Exercise exercise) async {
+    final existing = await LocalStore.get(_exercises, exercise.id);
+    if (existing == null) {
+      await LocalStore.put(_exercises, exercise.id, exercise.toMap());
       return;
     }
 
-    final existingData = existing.data() as Map<String, dynamic>;
-    final existingPrReps = existingData['prReps'] as int? ?? 0;
-    final existingPrWeight =
-        (existingData['prWeight'] as num?)?.toDouble() ?? 0;
+    final existingPrReps = existing['prReps'] as int? ?? 0;
+    final existingPrWeight = (existing['prWeight'] as num?)?.toDouble() ?? 0;
 
     final updates = <String, dynamic>{};
     if ((exercise.prReps ?? 0) > existingPrReps) {
@@ -186,7 +141,9 @@ class WorkoutRepository {
       updates['prWeight'] = exercise.prWeight;
     }
 
-    if (updates.isNotEmpty) await _exercises.doc(exercise.id).update(updates);
+    if (updates.isNotEmpty) {
+      await LocalStore.merge(_exercises, exercise.id, updates);
+    }
   }
 
   // ─────────────────────────────────────────
@@ -195,16 +152,10 @@ class WorkoutRepository {
   Future<Map<String, int>> getWeeklyVolume() async {
     final now = DateTime.now();
     final monday = now.subtract(Duration(days: now.weekday - 1));
-    final mondayStr = _dateFor(monday);
-
-    final snap = await _workouts
-        .where('dateString', isGreaterThanOrEqualTo: mondayStr)
-        .get();
+    final workouts = await getWorkoutsForRange(monday, now);
 
     final result = <String, int>{};
-    for (final doc in snap.docs) {
-      final w = Workout.fromMap(doc.data() as Map<String, dynamic>);
-      if (!w.isCompleted) continue;
+    for (final w in workouts) {
       result[w.dateString] = (result[w.dateString] ?? 0) + w.totalVolume;
     }
     return result;

@@ -1,19 +1,16 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitme/core/models/workout.dart';
 import 'package:fitme/core/models/exercise.dart';
 import 'package:fitme/features/workout/repositories/workout_repository.dart';
-import 'package:fitme/features/fitpoints/providers/fitpoints_provider.dart';
-import 'package:fitme/features/fitpoints/models/fitpoints_models.dart';
 import 'package:fitme/features/notifications/notification_service.dart';
 import 'package:fitme/features/dashboard/providers/user_provider.dart';
 
 final _repo = WorkoutRepository();
 
 // ─────────────────────────────────────────────
-// ACTIVE WORKOUT (stream from Firestore)
+// ACTIVE WORKOUT (stream from local store)
 // ─────────────────────────────────────────────
 final activeWorkoutProvider = StreamProvider<Workout?>((ref) {
   return _repo.watchActiveWorkout();
@@ -135,45 +132,6 @@ class WorkoutActions {
       return (updated.prReps ?? 0) > (e.prReps ?? 0) ||
           (updated.prWeight ?? 0) > (e.prWeight ?? 0);
     });
-
-    // Award FitPoints for completing workout
-    final service = _ref.read(fitPointsServiceProvider);
-    final userId = profile?.uid ?? '';
-    final isGuest = profile == null;
-
-    final fpRecord = await service.getRecord(userId, isGuest);
-    final todayTxs = await service.getTodayTransactions(userId, isGuest);
-
-    final award = service.awardPoints(
-      userId: userId,
-      action: FitPointAction.completeWorkout,
-      record: fpRecord,
-      todayTransactions: todayTxs,
-    );
-
-    if (award.awarded) {
-      final updatedRecord = service.applyAward(record: fpRecord, result: award);
-      await service.saveRecord(updatedRecord);
-
-      // Persist transaction for non-guests
-      if (!isGuest) {
-        final tx = service.buildTransaction(
-          userId: userId,
-          action: FitPointAction.completeWorkout,
-          result: award,
-          tier: fpRecord.currentTier,
-          metadata: '{"workoutId": "${workout.id}"}',
-        );
-        FirebaseFirestore.instance
-            .collection('users')
-            .doc(userId)
-            .collection('gamification')
-            .doc('fitpoints')
-            .collection('transactions')
-            .doc(tx.id)
-            .set(tx.toJson());
-      }
-    }
 
     if (hasPR && profile != null) {
       await NotificationService.showCoachMemory(

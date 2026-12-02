@@ -60,3 +60,7 @@ macos/Flutter/ephemeral/
 *.keystore
 signing.properties
 
+
+# Personal API keys (never commit)
+MY_API_KEYS.local.txt
+*.local.txt

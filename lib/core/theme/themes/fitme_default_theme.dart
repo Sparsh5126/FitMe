@@ -1,4 +1,7 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:fitme/core/theme/tokens.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:fitme/core/theme/models/theme_config.dart';
 
@@ -94,30 +97,91 @@ class FitMeDefaultTheme {
   /// Export as JSON for storage/transmission to Gemini
   static Map<String, dynamic> toJson() => config.toJson();
 
+  /// Light when the theme's ground is light.
+  static Brightness brightnessOf(ThemeConfig theme) =>
+      theme.colors.backgroundPrimary.computeLuminance() > 0.5
+      ? Brightness.light
+      : Brightness.dark;
+
+  /// Ink placed on an accent fill. Black on orange keeps ≥ 7:1 contrast where
+  /// white would fall near 2:1.
+  static const Color onAccent = Color(0xFF000000);
+
   /// Get Flutter ThemeData from this configuration
   static ThemeData toThemeData(ThemeConfig theme) {
     final colors = theme.colors;
     final typo = theme.typography;
 
+    // Light or dark is derived from the theme's own ground, so any theme
+    // (built-in or generated) gets correct system chrome and Material defaults.
+    final brightness = brightnessOf(theme);
+    final isLight = brightness == Brightness.light;
+
     return ThemeData(
-      brightness: Brightness.dark,
+      brightness: brightness,
       scaffoldBackgroundColor: colors.backgroundPrimary,
       fontFamily: typo.fontFamily,
-      colorScheme: ColorScheme.dark(
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: colors.textPrimary.withValues(alpha: 0.04),
+      // iOS-style horizontal slide (with swipe-back) on every platform.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+        },
+      ),
+      colorScheme: ColorScheme(
+        brightness: brightness,
         primary: colors.accent,
         secondary: colors.accent,
         surface: colors.surfacePrimary,
         error: colors.error,
-        onPrimary: colors.backgroundPrimary,
-        onSecondary: colors.backgroundPrimary,
+        onPrimary: onAccent,
+        onSecondary: onAccent,
         onSurface: colors.textPrimary,
         onError: Colors.white,
         outline: colors.surfaceBorder,
+        surfaceContainerHighest: colors.surfaceSecondary,
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: colors.backgroundPrimary,
+        modalBackgroundColor: colors.backgroundPrimary,
+        showDragHandle: false,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sm * 1.5)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: colors.surfaceElevated,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: colors.textSecondary),
+      // iOS-style back chevron on every app bar.
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (context) =>
+            const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+      ),
+      // Subtle hairline under tab bars instead of Material's bright default.
+      dividerTheme: DividerThemeData(color: colors.surfaceBorder, thickness: 1),
+      tabBarTheme: TabBarThemeData(
+        dividerColor: colors.surfaceBorder,
+        indicatorColor: colors.accent,
+        labelColor: colors.accent,
+        unselectedLabelColor: colors.textSecondary,
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: colors.backgroundPrimary,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
-        titleTextStyle: GoogleFonts.sora(
+        centerTitle: true,
+        systemOverlayStyle: isLight
+            ? SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent)
+            : SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+        titleTextStyle: GoogleFonts.inter(
           color: colors.textPrimary,
           fontWeight: FontWeight.w700,
           fontSize: typo.titleLargeSize,
@@ -126,49 +190,49 @@ class FitMeDefaultTheme {
         iconTheme: IconThemeData(color: colors.textPrimary),
       ),
       textTheme: TextTheme(
-        displayLarge: GoogleFonts.sora(
+        displayLarge: GoogleFonts.inter(
           color: colors.textPrimary,
           fontWeight: FontWeight.w800,
           fontSize: typo.displayLargeSize,
           letterSpacing: -1.2,
           height: 1.15,
         ),
-        displayMedium: GoogleFonts.sora(
+        displayMedium: GoogleFonts.inter(
           color: colors.textPrimary,
           fontWeight: FontWeight.w800,
           fontSize: typo.displayMediumSize,
           letterSpacing: -1.0,
           height: 1.15,
         ),
-        displaySmall: GoogleFonts.sora(
+        displaySmall: GoogleFonts.inter(
           color: colors.textPrimary,
           fontWeight: FontWeight.w700,
           fontSize: 36,
           letterSpacing: -0.8,
           height: 1.2,
         ),
-        headlineLarge: GoogleFonts.sora(
+        headlineLarge: GoogleFonts.inter(
           color: colors.textPrimary,
           fontWeight: FontWeight.w700,
           fontSize: typo.headlineLargeSize,
           letterSpacing: -0.6,
           height: 1.2,
         ),
-        headlineMedium: GoogleFonts.sora(
+        headlineMedium: GoogleFonts.inter(
           color: colors.textPrimary,
           fontWeight: FontWeight.w700,
           fontSize: typo.headlineMediumSize,
           letterSpacing: -0.4,
           height: 1.25,
         ),
-        headlineSmall: GoogleFonts.sora(
+        headlineSmall: GoogleFonts.inter(
           color: colors.textPrimary,
           fontWeight: FontWeight.w600,
           fontSize: 20,
           letterSpacing: -0.2,
           height: 1.3,
         ),
-        titleLarge: GoogleFonts.sora(
+        titleLarge: GoogleFonts.inter(
           color: colors.textPrimary,
           fontWeight: FontWeight.w700,
           fontSize: typo.titleLargeSize,
@@ -221,7 +285,7 @@ class FitMeDefaultTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: colors.accent,
-          foregroundColor: colors.backgroundPrimary,
+          foregroundColor: onAccent,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(theme.radius.lg),
@@ -265,23 +329,24 @@ class FitMeDefaultTheme {
           borderSide: BorderSide(color: colors.accent, width: 1.5),
         ),
       ),
+      // iOS-style switch: white thumb, tinted track when on.
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? colors.accent
-              : colors.textSecondary,
-        ),
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? colors.accentLight
-              : colors.surfacePrimary,
+              ? colors.accent
+              : colors.surfaceSecondary,
         ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
-      dividerTheme: DividerThemeData(color: colors.surfaceBorder, thickness: 1),
+      // Dark HUD-style toast in both appearances.
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: colors.surfacePrimary,
+        backgroundColor: isLight ? const Color(0xF21C1C1E) : colors.surfaceElevated,
+        actionTextColor: colors.accent,
+        elevation: 0,
         contentTextStyle: GoogleFonts.inter(
-          color: colors.textPrimary,
+          color: Colors.white,
+          fontWeight: FontWeight.w500,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(theme.radius.md),

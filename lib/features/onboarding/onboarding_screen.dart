@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fitme/features/dashboard/providers/user_provider.dart';
 import 'package:fitme/core/models/user_profile.dart';
-import 'package:fitme/core/theme/managers/theme_manager.dart';
 import 'package:fitme/core/widgets/goal_pace_slider.dart';
 import 'package:fitme/features/app_shell.dart';
-import 'package:fitme/features/auth/providers/auth_provider.dart';
-import 'package:fitme/features/nutrition/services/local_nutrition_service.dart';
+import 'package:fitme/core/theme/app_theme.dart';
+import 'package:fitme/core/widgets/grouped.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -68,14 +66,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     return 'Obese';
   }
 
-  Color get _bmiColor {
-    if (_bmi <= 0) return Colors.transparent;
-    if (_bmi < 18.5) return Colors.blueAccent;
-    if (_bmi < 25.0) return ThemeManager.instance.activeTheme.colors.accent;
-    if (_bmi < 30.0) return Colors.orangeAccent;
-    return Colors.redAccent;
-  }
-
   bool _canProceed() {
     switch (_currentPage) {
       case 0:
@@ -101,9 +91,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _next() {
     if (!_canProceed()) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please fill in all fields'),
-          backgroundColor: Colors.redAccent,
+        SnackBar(
+          content: const Text('Please fill in all fields'),
+          backgroundColor: AppTheme.error,
         ),
       );
       return;
@@ -132,11 +122,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _finish() async {
     setState(() => _isSaving = true);
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-      final isGuest = ref.read(isGuestProvider);
-
       final profile = UserProfile.fromOnboarding(
-        uid: uid,
+        uid: 'local',
         name: _nameController.text.trim(),
         age: int.parse(_ageController.text),
         weight: _weight,
@@ -150,14 +137,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         goalPace: _goalPace,
       );
 
-      if (isGuest) {
-        await LocalNutritionService.saveProfile(profile);
-      } else {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
-            .set(profile.toMap());
-      }
+      await ProfileRepository.save(profile);
 
       if (mounted) {
         Navigator.of(
@@ -170,7 +150,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: AppTheme.error,
           ),
         );
       }
@@ -179,28 +159,33 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeManager.instance.activeTheme;
-
     return Scaffold(
-      backgroundColor: theme.colors.backgroundPrimary,
+      backgroundColor: AppTheme.background,
       body: SafeArea(
         child: Column(
           children: [
-            // Progress bar
+            // Progress bar: neutral track, accent fill.
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+              padding: const EdgeInsets.fromLTRB(
+                Space.s24,
+                Space.s20,
+                Space.s24,
+                0,
+              ),
               child: Row(
                 children: List.generate(5, (i) {
                   return Expanded(
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 300),
                       height: 4,
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: Space.s4,
+                      ),
                       decoration: BoxDecoration(
                         color: i <= _currentPage
-                            ? theme.colors.accent
-                            : theme.colors.surfacePrimary,
-                        borderRadius: BorderRadius.circular(2),
+                            ? AppTheme.accent
+                            : AppTheme.surfaceSecondary,
+                        borderRadius: BorderRadius.circular(Radii.pill),
                       ),
                     ),
                   );
@@ -208,17 +193,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.s8),
 
             // Back button
             Align(
               alignment: Alignment.centerLeft,
               child: _currentPage > 0
                   ? IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      icon: Icon(
+                        Icons.chevron_left_rounded,
+                        color: AppTheme.textPrimary,
+                        size: 28,
+                      ),
                       onPressed: _back,
                     )
-                  : const SizedBox(height: 48),
+                  : const SizedBox(height: Space.s48),
             ),
 
             // Pages
@@ -235,7 +224,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     gender: _gender,
                     bmi: _bmi,
                     bmiCategory: _bmiCategory,
-                    bmiColor: _bmiColor,
                     onGenderChanged: (v) => setState(() => _gender = v),
                     onFieldChanged: () => setState(() {}),
                   ),
@@ -266,33 +254,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
             // Next / Finish button
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: _isSaving ? null : _next,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.colors.accent,
-                    foregroundColor: theme.colors.backgroundPrimary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: _isSaving
-                      ? CircularProgressIndicator(
-                          color: theme.colors.backgroundPrimary,
-                          strokeWidth: 2,
-                        )
-                      : Text(
-                          _currentPage == 4 ? "Let's Go" : 'Continue',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                ),
+              padding: const EdgeInsets.fromLTRB(
+                Space.s24,
+                Space.s8,
+                Space.s24,
+                Space.s32,
+              ),
+              child: PrimaryButton(
+                label: _currentPage == 4 ? "Let's Go" : 'Continue',
+                loading: _isSaving,
+                onPressed: _next,
               ),
             ),
           ],
@@ -313,7 +284,6 @@ class _Step1Basics extends StatelessWidget {
   final String gender;
   final double bmi;
   final String bmiCategory;
-  final Color bmiColor;
   final ValueChanged<String> onGenderChanged;
   final VoidCallback onFieldChanged;
 
@@ -325,73 +295,43 @@ class _Step1Basics extends StatelessWidget {
     required this.gender,
     required this.bmi,
     required this.bmiCategory,
-    required this.bmiColor,
     required this.onGenderChanged,
     required this.onFieldChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeManager.instance.activeTheme;
-
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: Space.s24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'The Basics',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
+          const _StepHeading(
+            title: 'The Basics',
+            subtitle: "Let's start with who you are.",
           ),
-          const SizedBox(height: 6),
-          Text(
-            "Let's start with who you are.",
-            style: TextStyle(color: theme.colors.textSecondary),
-          ),
-          const SizedBox(height: 32),
 
           _OField(
             label: 'Your name',
             controller: nameController,
             onChanged: (_) => onFieldChanged(),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.s12),
           _OField(
             label: 'Age',
             controller: ageController,
             keyboardType: TextInputType.number,
             onChanged: (_) => onFieldChanged(),
           ),
-          const SizedBox(height: 16),
 
-          // Gender toggle
-          Text(
-            'Gender',
-            style: TextStyle(color: theme.colors.textSecondary, fontSize: 13),
+          // Gender: neutral segmented control
+          const _SectionLabel('Gender'),
+          _Segmented(
+            options: const [('male', 'Male'), ('female', 'Female')],
+            selected: gender,
+            onChanged: onGenderChanged,
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _GenderChip(
-                label: 'Male',
-                value: 'male',
-                selected: gender,
-                onTap: onGenderChanged,
-              ),
-              const SizedBox(width: 12),
-              _GenderChip(
-                label: 'Female',
-                value: 'female',
-                selected: gender,
-                onTap: onGenderChanged,
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.s16),
 
           Row(
             children: [
@@ -403,7 +343,7 @@ class _Step1Basics extends StatelessWidget {
                   onChanged: (_) => onFieldChanged(),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: Space.s12),
               Expanded(
                 child: _OField(
                   label: 'Weight (kg)',
@@ -417,31 +357,20 @@ class _Step1Basics extends StatelessWidget {
 
           // Live BMI
           if (bmi > 0) ...[
-            const SizedBox(height: 20),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: bmiColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: bmiColor.withOpacity(0.3)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Your BMI', style: TextStyle(color: Colors.white)),
-                  Text(
-                    '${bmi.toStringAsFixed(1)}  •  $bmiCategory',
-                    style: TextStyle(
-                      color: bmiColor,
-                      fontWeight: FontWeight.bold,
-                    ),
+            const SizedBox(height: Space.s20),
+            InsetGroup(
+              inset: false,
+              children: [
+                GroupRow(
+                  title: 'Your BMI',
+                  trailing: _ValueText(
+                    '${bmi.toStringAsFixed(1)} · $bmiCategory',
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.s16),
         ],
       ),
     );
@@ -506,43 +435,28 @@ class _Step2GoalState extends State<_Step2Goal> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeManager.instance.activeTheme;
     final showPace = _goalWeight > 0 && widget.currentWeight > 0;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: Space.s24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Your Goal',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
+          const _StepHeading(
+            title: 'Your Goal',
+            subtitle: 'Where do you want to be?',
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Where do you want to be?',
-            style: TextStyle(color: theme.colors.textSecondary),
-          ),
-          const SizedBox(height: 32),
 
           if (widget.currentWeight > 0)
             Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Row(
+              padding: const EdgeInsets.only(bottom: Space.s12),
+              child: InsetGroup(
+                inset: false,
                 children: [
-                  Text(
-                    'Current weight: ',
-                    style: TextStyle(color: theme.colors.textSecondary),
-                  ),
-                  Text(
-                    '${widget.currentWeight.toStringAsFixed(1)} kg',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                  GroupRow(
+                    title: 'Current weight',
+                    trailing: _ValueText(
+                      '${widget.currentWeight.toStringAsFixed(1)} kg',
                     ),
                   ),
                 ],
@@ -560,43 +474,27 @@ class _Step2GoalState extends State<_Step2Goal> {
           ),
 
           if (_goalLabel.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: theme.colors.accent.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: theme.colors.accent.withOpacity(0.3)),
-              ),
-              child: Text(
-                _goalLabel,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: theme.colors.accent,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
+            const SizedBox(height: Space.s12),
+            InsetGroup(
+              inset: false,
+              children: [
+                GroupRow(
+                  title: 'Your target',
+                  trailing: _ValueText(_goalLabel),
                 ),
-              ),
+              ],
             ),
           ],
 
           if (showPace) ...[
-            const SizedBox(height: 24),
-            const Text(
-              'Choose your pace',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(height: 4),
+            const SizedBox(height: Space.s32),
+            Text('Choose your pace', style: AppTheme.text.subheading),
+            const SizedBox(height: Space.s4),
             Text(
               'How fast do you want to reach your goal?',
-              style: TextStyle(color: theme.colors.textSecondary, fontSize: 13),
+              style: AppTheme.text.bodySecondary,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.s16),
             GoalPaceSlider(
               weight: widget.currentWeight,
               goalWeight: _goalWeight,
@@ -608,7 +506,7 @@ class _Step2GoalState extends State<_Step2Goal> {
             ),
           ],
 
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.s16),
         ],
       ),
     );
@@ -634,38 +532,21 @@ class _Step3Activity extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeManager.instance.activeTheme;
-
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: Space.s24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Activity Level',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
+          const _StepHeading(
+            title: 'Activity Level',
+            subtitle: 'How active are you on a typical week?',
           ),
-          const SizedBox(height: 6),
-          Text(
-            'How active are you on a typical week?',
-            style: TextStyle(color: theme.colors.textSecondary),
+          _ChoiceGroup(
+            options: _options,
+            selected: selected,
+            onChanged: onChanged,
           ),
-          const SizedBox(height: 32),
-          ..._options.map(
-            (o) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _SelectionTile(
-                title: o.$2,
-                subtitle: o.$3,
-                isSelected: selected == o.$1,
-                onTap: () => onChanged(o.$1),
-              ),
-            ),
-          ),
+          const SizedBox(height: Space.s16),
         ],
       ),
     );
@@ -690,70 +571,39 @@ class _Step4DietUse extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeManager.instance.activeTheme;
-
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: Space.s24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Diet & Goals',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Help us tailor your macros.',
-            style: TextStyle(color: theme.colors.textSecondary),
-          ),
-          const SizedBox(height: 32),
-
-          Text(
-            'Diet type',
-            style: TextStyle(color: theme.colors.textSecondary, fontSize: 13),
-          ),
-          const SizedBox(height: 10),
-          ...([
-            ('nonveg', 'Non-Vegetarian', 'Includes meat, fish, eggs'),
-            ('veg', 'Vegetarian', 'No meat or fish'),
-            ('vegan', 'Vegan', 'No animal products'),
-          ]).map(
-            (o) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _SelectionTile(
-                title: o.$2,
-                subtitle: o.$3,
-                isSelected: dietType == o.$1,
-                onTap: () => onDietChanged(o.$1),
-              ),
-            ),
+          const _StepHeading(
+            title: 'Diet & Goals',
+            subtitle: 'Help us tailor your macros.',
+            bottomGap: Space.s8,
           ),
 
-          const SizedBox(height: 24),
-          Text(
-            "What's the app for?",
-            style: TextStyle(color: theme.colors.textSecondary, fontSize: 13),
+          const _SectionLabel('Diet type'),
+          _ChoiceGroup(
+            options: const [
+              ('nonveg', 'Non-Vegetarian', 'Includes meat, fish, eggs'),
+              ('veg', 'Vegetarian', 'No meat or fish'),
+              ('vegan', 'Vegan', 'No animal products'),
+            ],
+            selected: dietType,
+            onChanged: onDietChanged,
           ),
-          const SizedBox(height: 10),
-          ...([
-            ('both', 'Macros + Gym', 'Track food and workouts'),
-            ('macros', 'Macros Only', 'Just track nutrition'),
-            ('gym', 'Gym Only', 'Just track workouts'),
-          ]).map(
-            (o) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _SelectionTile(
-                title: o.$2,
-                subtitle: o.$3,
-                isSelected: appUse == o.$1,
-                onTap: () => onUseChanged(o.$1),
-              ),
-            ),
+
+          const _SectionLabel("What's the app for?"),
+          _ChoiceGroup(
+            options: const [
+              ('both', 'Macros + Gym', 'Track food and workouts'),
+              ('macros', 'Macros Only', 'Just track nutrition'),
+              ('gym', 'Gym Only', 'Just track workouts'),
+            ],
+            selected: appUse,
+            onChanged: onUseChanged,
           ),
+          const SizedBox(height: Space.s16),
         ],
       ),
     );
@@ -770,57 +620,37 @@ class _Step5Mantra extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeManager.instance.activeTheme;
-
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: Space.s24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'One Last Thing',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
+          const _StepHeading(
+            title: 'One Last Thing',
+            subtitle: "What do you want to hear when you're struggling?",
           ),
-          const SizedBox(height: 6),
-          Text(
-            "What do you want to hear when you're struggling?",
-            style: TextStyle(color: theme.colors.textSecondary),
-          ),
-          const SizedBox(height: 32),
 
           TextField(
             controller: mantraController,
-            style: const TextStyle(color: Colors.white, fontSize: 18),
+            style: AppTheme.text.body.copyWith(fontSize: TypeScale.titleLg),
             maxLines: 3,
             textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
+            decoration: _fieldDecoration().copyWith(
               hintText:
                   '"Every rep counts." / "You showed up." / "Keep going."',
-              hintStyle: TextStyle(
-                color: theme.colors.textSecondary,
-                fontSize: 14,
-              ),
-              filled: true,
-              fillColor: theme.colors.surfacePrimary,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide.none,
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: theme.colors.accent, width: 1.5),
+              hintStyle: AppTheme.text.body.copyWith(
+                color: AppTheme.textDisabled,
               ),
             ),
           ),
 
-          const SizedBox(height: 20),
-          Text(
-            "This will show up as a notification on tough days. You can skip this if you want.",
-            style: TextStyle(color: theme.colors.textSecondary, fontSize: 13),
+          const SizedBox(height: Space.s12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.s4),
+            child: Text(
+              "This will show up as a notification on tough days. You can skip this if you want.",
+              style: AppTheme.text.bodySecondary,
+            ),
           ),
         ],
       ),
@@ -831,6 +661,94 @@ class _Step5Mantra extends StatelessWidget {
 // ─────────────────────────────────────────────
 // SHARED WIDGETS
 // ─────────────────────────────────────────────
+class _StepHeading extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final double bottomGap;
+
+  const _StepHeading({
+    required this.title,
+    required this.subtitle,
+    this.bottomGap = Space.s32,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomGap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: AppTheme.text.display.copyWith(
+              fontWeight: FontWeights.bold,
+            ),
+          ),
+          const SizedBox(height: Space.s8),
+          Text(subtitle, style: AppTheme.text.bodySecondary),
+        ],
+      ),
+    );
+  }
+}
+
+/// Small uppercase label above a group, aligned with row text.
+class _SectionLabel extends StatelessWidget {
+  final String label;
+  const _SectionLabel(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Space.s16,
+        Space.s24,
+        Space.s16,
+        Space.s8,
+      ),
+      child: Text(label.toUpperCase(), style: AppTheme.text.overline),
+    );
+  }
+}
+
+class _ValueText extends StatelessWidget {
+  final String text;
+  const _ValueText(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: AppTheme.text.body.copyWith(
+        color: AppTheme.textSecondary,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+  }
+}
+
+InputDecoration _fieldDecoration({String? label}) {
+  return InputDecoration(
+    labelText: label,
+    labelStyle: AppTheme.text.bodySecondary,
+    filled: true,
+    fillColor: AppTheme.surface,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(Radii.md),
+      borderSide: BorderSide.none,
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(Radii.md),
+      borderSide: BorderSide.none,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(Radii.md),
+      borderSide: BorderSide(color: AppTheme.accent, width: 1.5),
+    ),
+  );
+}
+
 class _OField extends StatelessWidget {
   final String label;
   final TextEditingController controller;
@@ -846,144 +764,115 @@ class _OField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeManager.instance.activeTheme;
-
+    final numeric = keyboardType == TextInputType.number;
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
-      style: const TextStyle(color: Colors.white),
+      style: AppTheme.text.body.copyWith(
+        fontFeatures: numeric ? const [FontFeature.tabularFigures()] : null,
+      ),
       onChanged: onChanged,
-      inputFormatters: keyboardType == TextInputType.number
+      inputFormatters: numeric
           ? [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))]
           : null,
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(color: theme.colors.textSecondary),
-        filled: true,
-        fillColor: theme.colors.surfacePrimary,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: theme.colors.accent, width: 1.5),
-        ),
-      ),
+      decoration: _fieldDecoration(label: label),
     );
   }
 }
 
-class _GenderChip extends StatelessWidget {
-  final String label;
-  final String value;
+/// Neutral segmented control: gray track, raised white/graphite thumb.
+class _Segmented extends StatelessWidget {
+  final List<(String, String)> options;
   final String selected;
-  final ValueChanged<String> onTap;
+  final ValueChanged<String> onChanged;
 
-  const _GenderChip({
-    required this.label,
-    required this.value,
+  const _Segmented({
+    required this.options,
     required this.selected,
-    required this.onTap,
+    required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeManager.instance.activeTheme;
-    final isSelected = value == selected;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => onTap(value),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? theme.colors.accent.withOpacity(0.15)
-                : theme.colors.surfacePrimary,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isSelected ? theme.colors.accent : Colors.transparent,
-              width: 1.5,
-            ),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isSelected
-                  ? theme.colors.accent
-                  : theme.colors.textSecondary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
+    final thumb = AppTheme.isLight ? AppTheme.surface : AppTheme.surfaceElevated;
+    return Container(
+      padding: const EdgeInsets.all(Space.s2),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceSecondary,
+        borderRadius: BorderRadius.circular(Radii.sm + Space.s2),
       ),
-    );
-  }
-}
-
-class _SelectionTile extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _SelectionTile({
-    required this.title,
-    required this.subtitle,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = ThemeManager.instance.activeTheme;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? theme.colors.accent.withOpacity(0.1)
-              : theme.colors.surfacePrimary,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isSelected ? theme.colors.accent : Colors.transparent,
-            width: 1.5,
-          ),
-        ),
-        child: Row(
-          children: [
+      child: Row(
+        children: [
+          for (final o in options)
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: isSelected ? theme.colors.accent : Colors.white,
-                      fontWeight: FontWeight.bold,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(o.$1),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(vertical: Space.s8),
+                  decoration: BoxDecoration(
+                    color: o.$1 == selected ? thumb : Colors.transparent,
+                    borderRadius: BorderRadius.circular(Radii.sm),
+                    boxShadow: o.$1 == selected
+                        ? [
+                            BoxShadow(
+                              color: FixedColors.shadow.withValues(alpha: 0.08),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    o.$2,
+                    style: AppTheme.text.label.copyWith(
+                      color: o.$1 == selected
+                          ? AppTheme.textPrimary
+                          : AppTheme.textSecondary,
+                      fontWeight: o.$1 == selected
+                          ? FontWeights.semibold
+                          : FontWeights.medium,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: theme.colors.textSecondary,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-            if (isSelected)
-              Icon(Icons.check_circle, color: theme.colors.accent, size: 20),
-          ],
-        ),
+        ],
       ),
+    );
+  }
+}
+
+/// Single-choice list as one inset group with a check on the selected row.
+class _ChoiceGroup extends StatelessWidget {
+  final List<(String, String, String)> options;
+  final String selected;
+  final ValueChanged<String> onChanged;
+
+  const _ChoiceGroup({
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final checkColor = AppTheme.isLight ? AppTheme.accentDark : AppTheme.accent;
+    return InsetGroup(
+      inset: false,
+      children: [
+        for (final o in options)
+          GroupRow(
+            title: o.$2,
+            subtitle: o.$3,
+            trailing: o.$1 == selected
+                ? Icon(Icons.check_rounded, color: checkColor, size: 22)
+                : const SizedBox(width: 22),
+            onTap: () => onChanged(o.$1),
+          ),
+      ],
     );
   }
 }

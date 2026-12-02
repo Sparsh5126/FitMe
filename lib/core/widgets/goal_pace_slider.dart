@@ -4,7 +4,7 @@ import 'package:fitme/core/theme/app_theme.dart';
 import 'package:fitme/core/models/user_profile.dart';
 
 /// Reusable pace selector used in Onboarding Step 2 and Profile > Edit Goals.
-/// Shows 5 pace chips, a live projection card, and a "set manually" toggle.
+/// Shows 5 pace chips, a live projection group, and a "set manually" toggle.
 class GoalPaceSlider extends StatefulWidget {
   final double weight;
   final double goalWeight;
@@ -36,7 +36,6 @@ class _GoalPaceSliderState extends State<GoalPaceSlider> {
     'Fast',
     'Aggressive',
   ];
-  static const _emojis = ['🐢', '🚶', '🏃', '⚡', '🔥'];
 
   late String _pace;
   bool _manualMode = false;
@@ -68,10 +67,11 @@ class _GoalPaceSliderState extends State<GoalPaceSlider> {
     double t;
     if (_isMaintain) {
       t = widget.tdee;
-    } else if (_isLosing)
+    } else if (_isLosing) {
       t = widget.tdee - d;
-    else
+    } else {
       t = widget.tdee + (d * 0.6);
+    }
     return t.clamp(1200, 4000).round();
   }
 
@@ -101,15 +101,16 @@ class _GoalPaceSliderState extends State<GoalPaceSlider> {
     final weekly = _weeklyKg(_pace);
     final weeks = _weeksToGoal(_pace);
     final sign = _isLosing ? '-' : (_isMaintain ? '±' : '+');
+    final linkColor = AppTheme.isLight ? AppTheme.accentDark : AppTheme.accent;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── Pace chips ────────────────────────────────────────────────────
+        // ── Pace chips (neutral choice chips) ─────────────────────────────
         if (!_manualMode) ...[
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: Space.s8,
+            runSpacing: Space.s8,
             children: List.generate(_paces.length, (i) {
               final p = _paces[i];
               final sel = _pace == p;
@@ -121,73 +122,54 @@ class _GoalPaceSliderState extends State<GoalPaceSlider> {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 9,
+                    horizontal: Space.s16,
+                    vertical: Space.s8,
                   ),
                   decoration: BoxDecoration(
-                    color: sel
-                        ? AppTheme.accent.withOpacity(0.15)
-                        : AppTheme.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: sel
-                          ? AppTheme.accent
-                          : Colors.white.withOpacity(0.08),
-                      width: sel ? 1.5 : 1,
-                    ),
+                    color: sel ? AppTheme.textPrimary : AppTheme.surface,
+                    borderRadius: BorderRadius.circular(Radii.pill),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_emojis[i], style: const TextStyle(fontSize: 13)),
-                      const SizedBox(width: 6),
-                      Text(
-                        _labels[i],
-                        style: TextStyle(
-                          color: sel ? AppTheme.accent : AppTheme.textSecondary,
-                          fontWeight: sel ? FontWeight.bold : FontWeight.normal,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    _labels[i],
+                    style: AppTheme.text.label.copyWith(
+                      color: sel ? AppTheme.background : AppTheme.textPrimary,
+                      fontWeight:
+                          sel ? FontWeights.semibold : FontWeights.medium,
+                    ),
                   ),
                 ),
               );
             }),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.s16),
 
-          // ── Projection card ────────────────────────────────────────────
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.accent.withOpacity(0.08),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.accent.withOpacity(0.25)),
-            ),
+          // ── Projection group ───────────────────────────────────────────
+          Material(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(Radii.md),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
                 _ProjRow(
-                  icon: Icons.local_fire_department_rounded,
+                  icon: Icons.local_fire_department_outlined,
                   label: 'Target Calories',
                   value: '$cals kcal/day',
-                  color: Colors.orangeAccent,
                 ),
-                const SizedBox(height: 10),
+                const _Hairline(),
                 _ProjRow(
-                  icon: Icons.trending_down_rounded,
+                  icon: _isLosing
+                      ? Icons.trending_down_rounded
+                      : Icons.trending_up_rounded,
                   label: 'Weekly Change',
                   value: '$sign${weekly.toStringAsFixed(2)} kg/week',
-                  color: _isLosing ? Colors.redAccent : Colors.greenAccent,
                 ),
                 if (!_isMaintain) ...[
-                  const SizedBox(height: 10),
+                  const _Hairline(),
                   _ProjRow(
-                    icon: Icons.flag_rounded,
+                    icon: Icons.flag_outlined,
                     label: 'Goal in ~',
                     value: '$weeks weeks',
-                    color: AppTheme.accent,
                   ),
                 ],
               ],
@@ -201,20 +183,22 @@ class _GoalPaceSliderState extends State<GoalPaceSlider> {
             controller: _manualCtrl,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            style: const TextStyle(color: Colors.white),
+            style: AppTheme.text.body.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
             decoration: InputDecoration(
               labelText: 'Target Calories (kcal/day)',
-              labelStyle: TextStyle(color: AppTheme.textSecondary),
+              labelStyle: AppTheme.text.bodySecondary,
               suffixText: 'kcal',
-              suffixStyle: TextStyle(color: AppTheme.textSecondary),
+              suffixStyle: AppTheme.text.bodySecondary,
               filled: true,
               fillColor: AppTheme.surface,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(Radii.md),
                 borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(Radii.md),
                 borderSide: BorderSide(color: AppTheme.accent, width: 1.5),
               ),
             ),
@@ -223,37 +207,40 @@ class _GoalPaceSliderState extends State<GoalPaceSlider> {
               if (c > 0) widget.onCaloriesChanged(c);
             },
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: Space.s12),
           Text(
             'Auto macro split will be applied.',
-            style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+            style: AppTheme.text.label,
           ),
         ],
 
-        const SizedBox(height: 12),
+        const SizedBox(height: Space.s12),
 
-        // ── Toggle ────────────────────────────────────────────────────────
+        // ── Toggle (text button) ──────────────────────────────────────────
         GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => setState(() => _manualMode = !_manualMode),
-          child: Row(
-            children: [
-              Icon(
-                _manualMode ? Icons.tune_rounded : Icons.edit_rounded,
-                size: 14,
-                color: AppTheme.accent,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                _manualMode
-                    ? 'Use pace selector instead'
-                    : 'Set calories manually',
-                style: TextStyle(
-                  color: AppTheme.accent,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.s4),
+            child: Row(
+              children: [
+                Icon(
+                  _manualMode ? Icons.tune_outlined : Icons.edit_outlined,
+                  size: 16,
+                  color: linkColor,
                 ),
-              ),
-            ],
+                const SizedBox(width: Space.s4),
+                Text(
+                  _manualMode
+                      ? 'Use pace selector instead'
+                      : 'Set calories manually',
+                  style: AppTheme.text.bodySecondary.copyWith(
+                    color: linkColor,
+                    fontWeight: FontWeights.semibold,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -261,36 +248,56 @@ class _GoalPaceSliderState extends State<GoalPaceSlider> {
   }
 }
 
+class _Hairline extends StatelessWidget {
+  const _Hairline();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(start: Space.s16 + 20 + Space.s12),
+    child: Container(height: 0.5, color: AppTheme.border),
+  );
+}
+
 class _ProjRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-  final Color color;
   const _ProjRow({
     required this.icon,
     required this.label,
     required this.value,
-    required this.color,
   });
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Icon(icon, color: color, size: 16),
-      const SizedBox(width: 8),
-      Text(
-        label,
-        style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
-      ),
-      const Spacer(),
-      Text(
-        value,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.bold,
-          fontSize: 13,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: Space.s16,
+      vertical: Space.s12,
+    ),
+    child: Row(
+      children: [
+        SizedBox(
+          width: 20,
+          child: Icon(icon, color: AppTheme.textSecondary, size: 18),
         ),
-      ),
-    ],
+        const SizedBox(width: Space.s12),
+        Expanded(
+          child: Text(
+            label,
+            style: AppTheme.text.bodySecondary.copyWith(
+              color: AppTheme.textPrimary,
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: AppTheme.text.bodySecondary.copyWith(
+            color: AppTheme.textPrimary,
+            fontWeight: FontWeights.semibold,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    ),
   );
 }

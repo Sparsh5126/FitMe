@@ -19,17 +19,17 @@ class RecipesNotifier extends Notifier<List<RecipeModel>> {
     final prefs = await SharedPreferences.getInstance();
     final localSaved = prefs.getStringList(_kFavoritesKey) ?? [];
 
-    // Merge with Firestore favorites so cross-device state is respected.
-    // The Firestore favorites stream uses food.name (= recipe.title) as key.
-    final firestoreFavs = ref.read(favoritesProvider).value ?? [];
-    final firestoreFavTitles = firestoreFavs
+    // Merge with saved favorites so cross-device state is respected.
+    // The saved favorites stream uses food.name (= recipe.title) as key.
+    final savedFavs = ref.read(favoritesProvider).value ?? [];
+    final savedFavTitles = savedFavs
         .map((f) => f.name.toLowerCase())
         .toSet();
 
     state = state.map((r) {
       final inLocal = localSaved.contains(r.id);
-      final inFirestore = firestoreFavTitles.contains(r.title.toLowerCase());
-      return r.copyWith(isFavorite: inLocal || inFirestore);
+      final inSaved = savedFavTitles.contains(r.title.toLowerCase());
+      return r.copyWith(isFavorite: inLocal || inSaved);
     }).toList();
   }
 
@@ -45,7 +45,7 @@ class RecipesNotifier extends Notifier<List<RecipeModel>> {
     final favIds = state.where((r) => r.isFavorite).map((r) => r.id).toList();
     await prefs.setStringList(_kFavoritesKey, favIds);
 
-    // 3. Firestore sync is handled by the caller (recipes_screen / recipe_detail_screen)
+    // 3. Favorites sync is handled by the caller (recipes_screen / recipe_detail_screen)
     //    via foodActionsProvider.toggleFavorite() to keep this notifier side-effect-free.
   }
 }

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:percent_indicator/percent_indicator.dart';
 import 'package:fitme/core/theme/app_theme.dart';
 import 'package:fitme/core/widgets/oil_level_selector.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
 import 'package:fitme/features/nutrition/providers/nutrition_provider.dart';
 import 'package:fitme/features/nutrition/providers/oil_level_provider.dart';
 import 'package:fitme/features/nutrition/screens/quantity_selection_screen.dart';
+import 'package:fitme/core/widgets/grouped.dart';
 
 class FoodDetailsScreen extends ConsumerStatefulWidget {
   final FoodItem food;
@@ -57,284 +57,207 @@ class _FoodDetailsScreenState extends ConsumerState<FoodDetailsScreen> {
     final favoritesAsync = ref.watch(favoritesProvider);
     final isFavorite =
         favoritesAsync.value?.any((f) => f.name == food.name) ?? false;
+    final linkColor = AppTheme.isLight ? AppTheme.accentDark : AppTheme.accent;
+    final amount = food.consumedAmount % 1 == 0
+        ? food.consumedAmount.toInt()
+        : food.consumedAmount;
 
     return Scaffold(
       backgroundColor: AppTheme.background,
+      appBar: AppBar(
+        title: Text(displayName(food.name), overflow: TextOverflow.ellipsis),
+        actions: [
+          // Favorite heart
+          IconButton(
+            tooltip: isFavorite ? 'Remove from favorites' : 'Add to favorites',
+            onPressed: () async {
+              HapticFeedback.mediumImpact();
+              if (isFavorite) {
+                await ref.read(foodActionsProvider).removeFavorite(food.name);
+              } else {
+                await ref.read(foodActionsProvider).addFavorite(food);
+              }
+            },
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Icon(
+                isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                key: ValueKey(isFavorite),
+                color: isFavorite ? AppTheme.error : AppTheme.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
-            // ── Header ──────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 12, 16, 0),
-              child: Row(
+            Expanded(
+              child: ListView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.only(bottom: Space.s24),
                 children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back_rounded,
-                      color: Colors.white,
+                  // ── Big calorie display + serving info ──────────
+                  const SizedBox(height: Space.s16),
+                  Center(
+                    child: Column(
+                      children: [
+                        Text(
+                          formatCount(food.calories),
+                          style: AppTheme.text.stat.copyWith(
+                            fontSize: TypeScale.largeTitle,
+                            fontWeight: FontWeights.bold,
+                            letterSpacing: -1,
+                            height: 1.1,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        Text('kcal', style: AppTheme.text.bodySecondary),
+                        const SizedBox(height: Space.s8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '$amount ${food.consumedUnit}',
+                              style: AppTheme.text.label,
+                            ),
+                            if (food.isAiLogged) ...[
+                              const SizedBox(width: Space.s12),
+                              Icon(
+                                Icons.auto_awesome_outlined,
+                                size: 14,
+                                color: AppTheme.info,
+                              ),
+                              const SizedBox(width: Space.s4),
+                              Text(
+                                'AI Estimate',
+                                style: AppTheme.text.label.copyWith(
+                                  color: AppTheme.info,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
                     ),
-                    onPressed: () => Navigator.pop(context),
                   ),
-                  Expanded(
-                    child: Text(
-                      food.name,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
+
+                  // ── Oil/Richness Slider ───────────────
+                  if (_isOily)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.page,
+                        Space.s24,
+                        Space.page,
+                        0,
                       ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  // Favorite heart
-                  GestureDetector(
-                    onTap: () async {
-                      HapticFeedback.mediumImpact();
-                      if (isFavorite) {
-                        await ref
-                            .read(foodActionsProvider)
-                            .removeFavorite(food.name);
-                      } else {
-                        await ref.read(foodActionsProvider).addFavorite(food);
-                      }
-                    },
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: Icon(
-                        isFavorite
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        key: ValueKey(isFavorite),
-                        color: isFavorite
-                            ? Colors.redAccent
-                            : AppTheme.textSecondary,
-                        size: 26,
+                      child: OilLevelSelector(
+                        value: _oilLevel,
+                        onChanged: _onOilLevelChanged,
                       ),
                     ),
+
+                  // ── Calories by macro ──────────────────────
+                  const GroupHeader('Calories by macro'),
+                  InsetGroup(
+                    children: [
+                      _MacroShareRow(
+                        label: 'Protein',
+                        value: food.protein,
+                        color: AppTheme.proteinColor,
+                        total: food.calories,
+                        multiplier: 4,
+                      ),
+                      _MacroShareRow(
+                        label: 'Carbs',
+                        value: food.carbs,
+                        color: AppTheme.carbsColor,
+                        total: food.calories,
+                        multiplier: 4,
+                      ),
+                      _MacroShareRow(
+                        label: 'Fats',
+                        value: food.fats,
+                        color: AppTheme.fatsColor,
+                        total: food.calories,
+                        multiplier: 9,
+                      ),
+                    ],
                   ),
+
+                  // ── Full macro table ─────────────────
+                  const GroupHeader('Nutrition Facts'),
+                  _NutritionTable(food: food),
+
+                  // ── Source note ─────────────────────
+                  if (food.isAiLogged)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.page + Space.s16,
+                        Space.s12,
+                        Space.page + Space.s16,
+                        0,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: Space.s2),
+                            child: Icon(
+                              Icons.auto_awesome_outlined,
+                              size: 14,
+                              color: AppTheme.info,
+                            ),
+                          ),
+                          const SizedBox(width: Space.s8),
+                          Expanded(
+                            child: Text(
+                              'Macros estimated by Gemini AI. Values may not be 100% accurate.',
+                              style: AppTheme.text.label,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
 
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ── Serving info ─────────────────────
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surface,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            '${food.consumedAmount % 1 == 0 ? food.consumedAmount.toInt() : food.consumedAmount} ${food.consumedUnit}',
-                            style: TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                        if (food.isAiLogged) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.amberAccent.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: Colors.amberAccent.withOpacity(0.3),
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text('🪄', style: TextStyle(fontSize: 12)),
-                                SizedBox(width: 4),
-                                Text(
-                                  'AI Estimate',
-                                  style: TextStyle(
-                                    color: Colors.amberAccent,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-
-                    // ── Oil/Richness Slider ───────────────
-                    if (_isOily) ...[
-                      const SizedBox(height: 16),
-                      OilLevelSelector(
-                        value: _oilLevel,
-                        onChanged: _onOilLevelChanged,
-                      ),
-                    ],
-
-                    const SizedBox(height: 28),
-
-                    // ── Big calorie display ──────────────
-                    Center(
-                      child: Column(
-                        children: [
-                          Text(
-                            '${food.calories}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 52,
-                              fontWeight: FontWeight.w900,
-                              height: 1,
-                            ),
-                          ),
-                          Text(
-                            'kcal',
-                            style: TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 28),
-
-                    // ── Macro rings ──────────────────────
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _DetailRing(
-                          label: 'Protein',
-                          value: food.protein,
-                          color: Colors.blueAccent,
-                          total: food.calories,
-                          multiplier: 4,
-                        ),
-                        _DetailRing(
-                          label: 'Carbs',
-                          value: food.carbs,
-                          color: Colors.orangeAccent,
-                          total: food.calories,
-                          multiplier: 4,
-                        ),
-                        _DetailRing(
-                          label: 'Fats',
-                          value: food.fats,
-                          color: Colors.purpleAccent,
-                          total: food.calories,
-                          multiplier: 9,
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 28),
-
-                    // ── Full macro table ─────────────────
-                    const _SectionHeader('Nutrition Facts'),
-                    const SizedBox(height: 12),
-
-                    _NutritionTable(food: food),
-
-                    const SizedBox(height: 28),
-
-                    // ── Source badge ─────────────────────
-                    if (food.isAiLogged)
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.amberAccent.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: Colors.amberAccent.withOpacity(0.3),
-                          ),
-                        ),
-                        child: const Text(
-                          '🪄 Macros estimated by Gemini AI. Values may not be 100% accurate.',
-                          style: TextStyle(
-                            color: Colors.amberAccent,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-
-                    const SizedBox(height: 40),
-                  ],
-                ),
-              ),
-            ),
-
             // ── Action buttons ───────────────────────
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              decoration: BoxDecoration(
-                color: AppTheme.background,
-                border: Border(
-                  top: BorderSide(color: Colors.white.withOpacity(0.06)),
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.page,
+                Space.s8,
+                Space.page,
+                Space.s16,
               ),
               child: Column(
                 children: [
                   // Log this food (with current oil level applied)
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              QuantitySelectionScreen(baseFood: _displayFood),
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.accent,
-                        foregroundColor: AppTheme.background,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: const Text(
-                        'Log This Food',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
+                  PrimaryButton(
+                    label: 'Log This Food',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            QuantitySelectionScreen(baseFood: _displayFood),
                       ),
                     ),
                   ),
-
-                  const SizedBox(height: 10),
-
+                  const SizedBox(height: Space.s8),
                   // Save as custom meal
                   SizedBox(
                     width: double.infinity,
-                    height: 48,
-                    child: OutlinedButton.icon(
+                    height: 44,
+                    child: TextButton.icon(
                       onPressed: () async {
                         HapticFeedback.lightImpact();
-                        await ref
-                            .read(foodActionsProvider)
-                            .saveCustomMeal(food);
+                        await ref.read(foodActionsProvider).saveCustomMeal(food);
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Saved to Custom Meals ✓'),
+                              content: Text('Saved to Custom Meals'),
                               behavior: SnackBarBehavior.floating,
                               duration: Duration(seconds: 1),
                             ),
@@ -343,11 +266,13 @@ class _FoodDetailsScreenState extends ConsumerState<FoodDetailsScreen> {
                       },
                       icon: const Icon(Icons.bookmark_add_outlined, size: 18),
                       label: const Text('Save as Custom Meal'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: BorderSide(color: Colors.white.withOpacity(0.2)),
+                      style: TextButton.styleFrom(
+                        foregroundColor: linkColor,
+                        textStyle: AppTheme.text.body.copyWith(
+                          fontWeight: FontWeights.medium,
+                        ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(Radii.md),
                         ),
                       ),
                     ),
@@ -363,16 +288,16 @@ class _FoodDetailsScreenState extends ConsumerState<FoodDetailsScreen> {
 }
 
 // ─────────────────────────────────────────────
-// DETAIL RING (shows % of calories from macro)
+// MACRO SHARE ROW (grams and % of calories from macro)
 // ─────────────────────────────────────────────
-class _DetailRing extends StatelessWidget {
+class _MacroShareRow extends StatelessWidget {
   final String label;
   final int value;
   final Color color;
   final int total;
   final int multiplier;
 
-  const _DetailRing({
+  const _MacroShareRow({
     required this.label,
     required this.value,
     required this.color,
@@ -385,44 +310,58 @@ class _DetailRing extends StatelessWidget {
     final calFromMacro = value * multiplier;
     final pct = total == 0 ? 0.0 : (calFromMacro / total).clamp(0.0, 1.0);
 
-    return Column(
-      children: [
-        CircularPercentIndicator(
-          radius: 48,
-          lineWidth: 7,
-          animation: true,
-          percent: pct,
-          center: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.s16,
+        vertical: Space.s12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Text(
-                '${value}g',
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 14,
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppTheme.text.body.copyWith(fontWeight: FontWeights.medium),
                 ),
               ),
-              Text(
-                '${(pct * 100).round()}%',
-                style: TextStyle(color: AppTheme.textSecondary, fontSize: 10),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '${value}g',
+                      style: TextStyle(
+                        color: AppTheme.textPrimary,
+                        fontWeight: FontWeights.semibold,
+                      ),
+                    ),
+                    TextSpan(text: '  ${(pct * 100).round()}%'),
+                  ],
+                ),
+                style: AppTheme.text.label.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ],
           ),
-          circularStrokeCap: CircularStrokeCap.round,
-          progressColor: color,
-          backgroundColor: AppTheme.surface,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          label,
-          style: TextStyle(
-            color: AppTheme.textSecondary,
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
+          const SizedBox(height: Space.s8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(Radii.pill),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: pct.toDouble()),
+              duration: const Duration(milliseconds: 450),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) => LinearProgressIndicator(
+                value: v,
+                minHeight: 6,
+                backgroundColor: AppTheme.surfaceSecondary,
+                color: color,
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -440,91 +379,54 @@ class _NutritionTable extends StatelessWidget {
     final sugar = (food.carbs * 0.25).round();
     final saturated = (food.fats * 0.35).round();
 
+    // (label, value, isSubItem)
     final rows = [
-      ('Calories', '${food.calories} kcal', null),
-      ('Total Fat', '${food.fats}g', null),
-      ('  Saturated Fat', '${saturated}g', AppTheme.textSecondary),
-      ('Total Carbohydrates', '${food.carbs}g', null),
-      ('  Dietary Fiber', '${fiber}g', AppTheme.textSecondary),
-      ('  Sugars', '${sugar}g', AppTheme.textSecondary),
-      ('Protein', '${food.protein}g', null),
+      ('Calories', '${formatCount(food.calories)} kcal', false),
+      ('Total Fat', '${food.fats}g', false),
+      ('Saturated Fat', '${saturated}g', true),
+      ('Total Carbohydrates', '${food.carbs}g', false),
+      ('Dietary Fiber', '${fiber}g', true),
+      ('Sugars', '${sugar}g', true),
+      ('Protein', '${food.protein}g', false),
     ];
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        children: rows.asMap().entries.map((e) {
-          final i = e.key;
-          final row = e.value;
-          final isSubItem = row.$3 != null;
-          final isLast = i == rows.length - 1;
-
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
+    return InsetGroup(
+      children: [
+        for (final row in rows)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              row.$3 ? Space.s32 : Space.s16,
+              Space.s12,
+              Space.s16,
+              Space.s12,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    row.$1,
+                    style: row.$3
+                        ? AppTheme.text.bodySecondary
+                        : AppTheme.text.body.copyWith(
+                            fontWeight: FontWeights.medium,
+                          ),
+                  ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      row.$1,
-                      style: TextStyle(
-                        color: isSubItem
-                            ? AppTheme.textSecondary
-                            : Colors.white,
-                        fontWeight: isSubItem
-                            ? FontWeight.normal
-                            : FontWeight.bold,
-                        fontSize: isSubItem ? 12 : 14,
+                Text(
+                  row.$2,
+                  style: (row.$3
+                          ? AppTheme.text.bodySecondary
+                          : AppTheme.text.body.copyWith(
+                              fontWeight: FontWeights.semibold,
+                            ))
+                      .copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
-                    ),
-                    Text(
-                      row.$2,
-                      style: TextStyle(
-                        color: isSubItem
-                            ? AppTheme.textSecondary
-                            : Colors.white,
-                        fontWeight: isSubItem
-                            ? FontWeight.normal
-                            : FontWeight.bold,
-                        fontSize: isSubItem ? 12 : 14,
-                      ),
-                    ),
-                  ],
                 ),
-              ),
-              if (!isLast)
-                Divider(height: 1, color: Colors.white.withOpacity(0.05)),
-            ],
-          );
-        }).toList(),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-// SECTION HEADER
-// ─────────────────────────────────────────────
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  const _SectionHeader(this.title);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: const TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.w900,
-        fontSize: 16,
-      ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

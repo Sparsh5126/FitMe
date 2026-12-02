@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T00:00:00Z",
+  "title": "Design System: FitMe",
+  "extensions": {
+    "colorMeta": {
+      "accent": { "role": "primary", "displayName": "FitMe Orange", "canonical": "#FF9500", "tonalRamp": ["#4C2D00", "#874F00", "#C17100", "#FB9300", "#FFAC37", "#FFC471", "#FFDCAB", "#FFF4E6"] },
+      "accent-ink": { "role": "primary", "displayName": "Orange Ink", "canonical": "#000000" },
+      "accent-text": { "role": "primary", "displayName": "Burnt Orange Text", "canonical": "#C75F00", "tonalRamp": ["#4C2500", "#874000", "#C15C00", "#FB7800", "#FF9637", "#FFB571", "#FFD3AB", "#FFF2E6"] },
+      "accent-tint": { "role": "primary", "displayName": "Orange Tint (15%)", "canonical": "#FF950026" },
+      "grouped-ground": { "role": "neutral", "displayName": "Grouped Ground", "canonical": "#F2F2F7", "tonalRamp": ["#1D1D2F", "#333353", "#4A4A78", "#60609C", "#8383B3", "#A7A7C9", "#CBCBDF", "#EFEFF5"] },
+      "group-surface": { "role": "neutral", "displayName": "Group Surface", "canonical": "#FFFFFF", "tonalRamp": ["#262626", "#434343", "#616161", "#7E7E7E", "#9B9B9B", "#B8B8B8", "#D5D5D5", "#F2F2F2"] },
+      "fill": { "role": "neutral", "displayName": "System Fill", "canonical": "#EDEDF0", "tonalRamp": ["#23232A", "#3D3D4A", "#585869", "#727289", "#9292A4", "#B2B2BE", "#D1D1D9", "#F1F1F3"] },
+      "separator": { "role": "neutral", "displayName": "Hairline Separator", "canonical": "rgba(60,60,67,0.18)" },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#000000", "tonalRamp": ["#262626", "#434343", "#616161", "#7E7E7E", "#9B9B9B", "#B8B8B8", "#D5D5D5", "#F2F2F2"] },
+      "ink-secondary": { "role": "neutral", "displayName": "Secondary Ink", "canonical": "#6C6C70", "tonalRamp": ["#262627", "#424245", "#5F5F62", "#7B7B80", "#99999D", "#B7B7B9", "#D4D4D6", "#F2F2F2"] },
+      "ink-disabled": { "role": "neutral", "displayName": "Disabled Ink", "canonical": "#AEAEB2" },
+      "control-disabled": { "role": "neutral", "displayName": "Disabled Control", "canonical": "#D1D1D6" },
+      "scrim": { "role": "neutral", "displayName": "Modal Scrim", "canonical": "rgba(0,0,0,0.4)" },
+      "hud": { "role": "neutral", "displayName": "HUD", "canonical": "rgba(28,28,30,0.95)" },
+      "protein": { "role": "secondary", "displayName": "Protein Blue", "canonical": "#007AFF", "tonalRamp": ["#00254C", "#004087", "#005CC1", "#0078FB", "#3796FF", "#71B5FF", "#ABD3FF", "#E6F2FF"] },
+      "carbs": { "role": "secondary", "displayName": "Carbs Green", "canonical": "#34C759", "tonalRamp": ["#103D1B", "#1C6B30", "#289944", "#34C759", "#60D57E", "#8EE2A3", "#BDEEC9", "#EBFAEF"] },
+      "fats": { "role": "secondary", "displayName": "Fats Purple", "canonical": "#AF52DE", "tonalRamp": ["#2F0C40", "#521671", "#761FA2", "#9A28D3", "#B157DF", "#C888E8", "#DEB9F2", "#F5EAFB"] },
+      "water": { "role": "secondary", "displayName": "Water Cyan", "canonical": "#32ADE6", "tonalRamp": ["#083144", "#0F5778", "#157CAC", "#1BA2E0", "#4CB8E9", "#80CCF0", "#B4E1F6", "#E8F6FC"] },
+      "success": { "role": "secondary", "displayName": "Success Green", "canonical": "#248A3D", "tonalRamp": ["#103D1B", "#1C6B2F", "#289944", "#34C758", "#60D67D", "#8EE2A3", "#BDEEC9", "#EBFAEE"] },
+      "warning": { "role": "secondary", "displayName": "Warning Amber", "canonical": "#B25000", "tonalRamp": ["#4C2200", "#873D00", "#C15700", "#FB7100", "#FF9137", "#FFB171", "#FFD1AB", "#FFF1E6"] },
+      "error": { "role": "secondary", "displayName": "Error Red", "canonical": "#D70015", "tonalRamp": ["#4C0007", "#87000D", "#C10013", "#FB0019", "#FF374A", "#FF717F", "#FFABB3", "#FFE6E8"] },
+      "ai-indigo": { "role": "secondary", "displayName": "AI Indigo", "canonical": "#5856D6", "tonalRamp": ["#100F3E", "#1C1A6C", "#28269B", "#3331CA", "#605ED8", "#8E8DE3", "#BCBCEF", "#EBEAFA"] },
+      "accent-dark": { "role": "primary", "displayName": "FitMe Orange (dark)", "canonical": "#FF9F0A" },
+      "accent-text-dark": { "role": "primary", "displayName": "Orange Text (dark)", "canonical": "#FF9F0A" },
+      "accent-tint-dark": { "role": "primary", "displayName": "Orange Tint (dark, 20%)", "canonical": "#FF9F0A33" },
+      "grouped-ground-dark": { "role": "neutral", "displayName": "Black Ground", "canonical": "#000000" },
+      "group-surface-dark": { "role": "neutral", "displayName": "Graphite Group", "canonical": "#1C1C1E", "tonalRamp": ["#252528", "#414146", "#5D5D64", "#797982", "#97979E", "#B6B6BA", "#D4D4D7", "#F2F2F3"] },
+      "fill-dark": { "role": "neutral", "displayName": "System Fill (dark)", "canonical": "#2C2C2E" },
+      "separator-dark": { "role": "neutral", "displayName": "Hairline Separator (dark)", "canonical": "rgba(84,84,88,0.36)" },
+      "ink-dark": { "role": "neutral", "displayName": "Ink (dark)", "canonical": "#FFFFFF" },
+      "ink-secondary-dark": { "role": "neutral", "displayName": "Secondary Ink (dark)", "canonical": "#98989F" },
+      "ink-disabled-dark": { "role": "neutral", "displayName": "Disabled Ink (dark)", "canonical": "#636366" },
+      "protein-dark": { "role": "secondary", "displayName": "Protein Blue (dark)", "canonical": "#0A84FF" },
+      "carbs-dark": { "role": "secondary", "displayName": "Carbs Green (dark)", "canonical": "#30D158" },
+      "fats-dark": { "role": "secondary", "displayName": "Fats Purple (dark)", "canonical": "#BF5AF2" },
+      "water-dark": { "role": "secondary", "displayName": "Water Cyan (dark)", "canonical": "#64D2FF" },
+      "success-dark": { "role": "secondary", "displayName": "Success Green (dark)", "canonical": "#30D158" },
+      "warning-dark": { "role": "secondary", "displayName": "Warning Yellow (dark)", "canonical": "#FFD60A" },
+      "error-dark": { "role": "secondary", "displayName": "Error Red (dark)", "canonical": "#FF453A" },
+      "ai-indigo-dark": { "role": "secondary", "displayName": "AI Indigo (dark)", "canonical": "#7D7AFF" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display / Large Title", "purpose": "The screen's large title (FitMe wordmark on Home, onboarding). One per screen." },
+      "stat": { "displayName": "Stat", "purpose": "The one big number inside the summary ring." },
+      "headline": { "displayName": "Headline", "purpose": "Pushed-screen titles and dialog titles." },
+      "title": { "displayName": "Title", "purpose": "Section, card and sheet titles." },
+      "body": { "displayName": "Body", "purpose": "Row titles (500 in rows) and form text." },
+      "body-secondary": { "displayName": "Body Secondary", "purpose": "Explanations and list subtitles." },
+      "label": { "displayName": "Label", "purpose": "Metric-bar labels, row subtitles, chip labels." },
+      "caption": { "displayName": "Caption", "purpose": "Ring captions, timestamps, metadata." },
+      "group-header": { "displayName": "Group Header", "purpose": "Uppercase label above an inset group." },
+      "nav-label": { "displayName": "Nav Label", "purpose": "Tab-bar labels." }
+    },
+    "shadows": [
+      { "name": "none", "value": "none", "purpose": "Groups, cards, buttons, tab bar and snackbar are flat. Depth is tonal." }
+    ],
+    "motion": [
+      { "name": "fast", "value": "150ms cubic-bezier(0.215, 0.61, 0.355, 1)", "purpose": "Small state changes." },
+      { "name": "center-action", "value": "200ms cubic-bezier(0.215, 0.61, 0.355, 1)", "purpose": "Tab-bar center action switching between orange log action and home." },
+      { "name": "normal", "value": "300ms cubic-bezier(0.215, 0.61, 0.355, 1)", "purpose": "Default transitions." },
+      { "name": "slow", "value": "450ms cubic-bezier(0.215, 0.61, 0.355, 1)", "purpose": "Metric-bar fills." },
+      { "name": "ring-fill", "value": "600ms cubic-bezier(0.215, 0.61, 0.355, 1)", "purpose": "Summary ring fill." },
+      { "name": "page", "value": "Cupertino slide transition", "purpose": "All page pushes, on every platform." },
+      { "name": "press", "value": "no splash; 4% ink highlight", "purpose": "Press feedback on rows and buttons, plus haptics on primary actions and tab selection." }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one orange action per screen, e.g. Log at the foot of the quick-log sheet.",
+      "html": "<button class=\"ds-btn-primary\">Log</button>",
+      "css": ".ds-btn-primary { width: 100%; background: #FF9500; color: #000000; font-family: Inter, Roboto, sans-serif; font-size: 16px; font-weight: 700; padding: 16px 24px; border: none; border-radius: 16px; transition: background 150ms cubic-bezier(0.215,0.61,0.355,1); cursor: pointer; } .ds-btn-primary:hover { background: #F28D00; } .ds-btn-primary:active { background: #E68600; } .ds-btn-primary:focus-visible { outline: 2px solid #C75F00; outline-offset: 2px; }"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Single-choice option chips (duration, muscles) in sheets.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\">30 min</button><button class=\"ds-chip ds-chip-on\">45 min</button><button class=\"ds-chip\">1h</button></div>",
+      "css": ".ds-chips { display: flex; gap: 8px; background: #F2F2F7; padding: 12px; } .ds-chip { background: #FFFFFF; color: #000000; font-family: Inter, Roboto, sans-serif; font-size: 13px; font-weight: 600; padding: 9px 16px; border: 1px solid transparent; border-radius: 20px; cursor: pointer; transition: background 150ms; } .ds-chip:hover { background: #EDEDF0; } .ds-chip:focus-visible { outline: 2px solid #FF9500; outline-offset: 2px; } .ds-chip-on, .ds-chip-on:hover { background: rgba(255,149,0,0.15); color: #C75F00; border-color: #FF9500; }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "custom",
+      "refersTo": "segmented-track",
+      "description": "Two or three mutually exclusive modes (Strength / Cardio; intensity).",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-item ds-seg-on\">Strength</button><button class=\"ds-seg-item\">Cardio</button></div>",
+      "css": ".ds-seg { display: flex; gap: 4px; background: #FFFFFF; padding: 4px; border-radius: 12px; } .ds-seg-item { flex: 1; background: transparent; color: #6C6C70; font-family: Inter, Roboto, sans-serif; font-size: 15px; font-weight: 600; padding: 12px 0; border: none; border-radius: 12px; cursor: pointer; transition: background 150ms; } .ds-seg-item:hover { color: #000000; } .ds-seg-item:focus-visible { outline: 2px solid #FF9500; } .ds-seg-on, .ds-seg-on:hover { background: #FF9500; color: #000000; }"
+    },
+    {
+      "name": "Inset Group with Rows",
+      "kind": "card",
+      "refersTo": "inset-group",
+      "description": "Grouped list: uppercase header, 12px group, rows with inset hairlines and a trailing value or chevron.",
+      "html": "<div class=\"ds-ground\"><div class=\"ds-gh\">LOGGED</div><div class=\"ds-group\"><a class=\"ds-row\" href=\"#\"><span class=\"ds-row-text\"><span class=\"ds-row-title\">Rice</span><span class=\"ds-row-sub\">3g protein · 26g carbs · 2g fat</span></span><span class=\"ds-row-val\">139 kcal</span></a><a class=\"ds-row\" href=\"#\"><span class=\"ds-row-text\"><span class=\"ds-row-title\">Paneer Tikka</span></span><span class=\"ds-row-val\">280 kcal</span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#AEAEB2\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 6l6 6-6 6\"/></svg></a></div></div>",
+      "css": ".ds-ground { background: #F2F2F7; padding: 0 16px 16px; font-family: Inter, Roboto, sans-serif; } .ds-gh { color: #6C6C70; font-size: 11px; font-weight: 700; letter-spacing: 1.1px; padding: 24px 16px 8px; } .ds-group { background: #FFFFFF; border-radius: 12px; overflow: hidden; } .ds-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 12px 16px; text-decoration: none; color: #000000; position: relative; transition: background 150ms; } .ds-row + .ds-row::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 0.5px; background: rgba(60,60,67,0.18); } .ds-row:hover { background: rgba(0,0,0,0.04); } .ds-row:focus-visible { outline: 2px solid #FF9500; outline-offset: -2px; } .ds-row-text { flex: 1; display: flex; flex-direction: column; gap: 2px; } .ds-row-title { font-size: 14px; font-weight: 500; } .ds-row-sub { font-size: 12px; font-weight: 500; color: #6C6C70; } .ds-row-val { font-size: 14px; color: #6C6C70; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Metric Bar",
+      "kind": "custom",
+      "refersTo": "metric-bar",
+      "description": "Label, current / goal with tabular figures, and a 6px pill bar in the metric's data hue.",
+      "html": "<div class=\"ds-mb\"><div class=\"ds-mb-top\"><span class=\"ds-mb-label\">Carbs</span><span class=\"ds-mb-val\"><b>26</b> / 300 g</span></div><div class=\"ds-mb-track\"><div class=\"ds-mb-fill\" style=\"width:9%\"></div></div></div>",
+      "css": ".ds-mb { font-family: Inter, Roboto, sans-serif; width: 220px; background: #FFFFFF; padding: 12px; border-radius: 12px; } .ds-mb-top { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 12px; } .ds-mb-label { font-weight: 600; color: #000000; } .ds-mb-val { color: #6C6C70; font-weight: 500; font-variant-numeric: tabular-nums; } .ds-mb-val b { color: #000000; font-weight: 600; } .ds-mb-track { height: 6px; border-radius: 999px; background: #EDEDF0; overflow: hidden; } .ds-mb-fill { height: 100%; background: #34C759; border-radius: 999px; transition: width 450ms cubic-bezier(0.215,0.61,0.355,1); } .ds-mb:hover .ds-mb-fill { filter: brightness(0.95); }"
+    },
+    {
+      "name": "Summary Ring",
+      "kind": "custom",
+      "refersTo": "summary-ring",
+      "description": "The one ring per screen: remaining kcal in ink on a system-fill track.",
+      "html": "<div class=\"ds-ring\"><svg viewBox=\"0 0 120 120\" width=\"120\" height=\"120\"><circle cx=\"60\" cy=\"60\" r=\"55\" fill=\"none\" stroke=\"#EDEDF0\" stroke-width=\"10\"/><circle class=\"ds-ring-arc\" cx=\"60\" cy=\"60\" r=\"55\" fill=\"none\" stroke=\"#000000\" stroke-width=\"10\" stroke-linecap=\"round\" stroke-dasharray=\"345.6\" stroke-dashoffset=\"328\" transform=\"rotate(-90 60 60)\"/></svg><div class=\"ds-ring-c\"><span class=\"ds-ring-n\">2,421</span><span class=\"ds-ring-cap\">kcal left</span></div></div>",
+      "css": ".ds-ring { position: relative; width: 120px; height: 120px; font-family: Inter, Roboto, sans-serif; } .ds-ring-arc { transition: stroke-dashoffset 600ms cubic-bezier(0.215,0.61,0.355,1); } .ds-ring:hover .ds-ring-arc { stroke-dashoffset: 300; } .ds-ring-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; } .ds-ring-n { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.1; color: #000000; font-variant-numeric: tabular-nums; } .ds-ring-cap { font-size: 11px; color: #6C6C70; }"
+    },
+    {
+      "name": "Tab Bar",
+      "kind": "nav",
+      "refersTo": "tab-bar",
+      "description": "Flat full-width tab bar with hairline top, orange selected tab, and a 48px orange center log action on Home.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab\" href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M4 7h16M4 12h16M4 17h16\"/></svg><span>Menu</span></a><a class=\"ds-tab\" href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 17l5-6 4 3 5-7 4 4\"/></svg><span>Insights</span></a><button class=\"ds-tab-center\" aria-label=\"Scan\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"><path d=\"M4 8h3l2-3h6l2 3h3v11H4z\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/></svg></button><a class=\"ds-tab\" href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"6\"/><path d=\"M20 20l-4.5-4.5\"/></svg><span>Search</span></a><a class=\"ds-tab ds-tab-on\" href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 20c0-4 4-6 8-6s8 2 8 6z\"/></svg><span>Profile</span></a></nav>",
+      "css": ".ds-tabs { display: flex; align-items: center; height: 58px; background: #FFFFFF; border-top: 0.5px solid rgba(60,60,67,0.18); font-family: Inter, Roboto, sans-serif; } .ds-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #6C6C70; text-decoration: none; font-size: 10px; font-weight: 500; letter-spacing: 0.1px; transition: color 150ms; } .ds-tab:hover { color: #000000; } .ds-tab:focus-visible { outline: 2px solid #FF9500; outline-offset: 2px; } .ds-tab-on, .ds-tab-on:hover { color: #FF9500; } .ds-tab-center { flex: none; margin: 0 calc((20% - 48px) / 2); width: 48px; height: 48px; border-radius: 999px; border: none; background: #FF9500; color: #000000; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 200ms cubic-bezier(0.215,0.61,0.355,1); } .ds-tab-center:hover { background: #F28D00; } .ds-tab-center:focus-visible { outline: 2px solid #C75F00; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Filled field on Group Surface, no stroke, orange 1.5px outline on focus.",
+      "html": "<div class=\"ds-field-wrap\"><input class=\"ds-field\" placeholder=\"Search food\"></div>",
+      "css": ".ds-field-wrap { background: #F2F2F7; padding: 16px; } .ds-field { width: 100%; box-sizing: border-box; background: #FFFFFF; color: #000000; font-family: Inter, Roboto, sans-serif; font-size: 14px; padding: 14px 16px; border: 1.5px solid transparent; border-radius: 12px; outline: none; transition: border-color 150ms; } .ds-field::placeholder { color: #6C6C70; } .ds-field:hover { border-color: rgba(60,60,67,0.18); } .ds-field:focus-visible { border-color: #FF9500; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Health Companion",
+    "overview": "FitMe reads like a native Apple Health companion running on an Android phone: a gray grouped ground, white (or graphite) inset groups with hairline separators, calm Inter type, and exactly one loud thing per screen, the log action. The system is built for a hurried, one-handed glance in harsh light, so hierarchy comes from size, weight and grouping, never from decoration.\n\nThe primary look is a light/dark pair (FitMe Light and FitMe Dark) chosen automatically from the phone's appearance setting; light is the reference. The legacy themes (FitMe Default, an AMOLED orange look, and FitMe Ocean) stay selectable but are not this world and must not be used as references for new surfaces.\n\nDensity is moderate: one summary card per screen carrying one ring, slim bars beneath, grouped lists below. It rejects the dark neon-ring fitness dashboard with several competing rings, glow, neon and heavy gradients, and dense screens where numbers compete.",
+    "keyCharacteristics": [
+      "Grouped gray ground with inset 12px groups and hairline separators inset from the leading edge.",
+      "One tint, FitMe orange, reserved for what can be pressed.",
+      "Quiet system hues for data (protein blue, carbs green, fats purple, water cyan); calories stay neutral ink.",
+      "One typeface (Inter); hierarchy from size and weight, tabular figures on every number.",
+      "Flat surfaces; depth comes from tonal layering, not shadows.",
+      "iOS-style motion: Cupertino page transitions, no ink splash, ease-out-cubic fills."
+    ],
+    "rules": [
+      { "name": "The Pressable Orange Rule", "body": "Orange appears only on something the user can press, or on the selected state of something pressable. Never on data, headings, decorative icons or illustration.", "section": "colors" },
+      { "name": "The Neutral Calories Rule", "body": "Calories are ink, not a color. The summary ring and the remaining-kcal number use ink; only the macros and water get hues.", "section": "colors" },
+      { "name": "The Ink-on-Orange Rule", "body": "Anything placed on an orange fill uses Orange Ink (black), in both appearances.", "section": "colors" },
+      { "name": "The Tabular Numbers Rule", "body": "Every number that can change (kcal, grams, counts, \"current / goal\") uses tabular figures and is formatted with a thousands separator (\"1,240\").", "section": "typography" },
+      { "name": "The Title-Case Names Rule", "body": "All-caps database names (\"PANEER TIKKA\") are shown in title case; mixed-case names are left alone.", "section": "typography" },
+      { "name": "The One Ring Rule", "body": "A screen carries at most one summary ring. Further measures use slim metric bars or rows.", "section": "layout" },
+      { "name": "The Tone-Not-Shadow Rule", "body": "To lift something, move it one tonal step (ground, then surface, then fill), never add a drop shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "**Do** build lists and settings from Inset Group, Group Row and Group Header rather than ad-hoc cards.",
+      "**Do** keep orange to pressable things and selected states (The Pressable Orange Rule), with black ink on every orange fill.",
+      "**Do** read every color, radius, size and space from the tokens (AppTheme roles, Space, Radii, TypeScale); feature code holds no raw color values.",
+      "**Do** use tabular figures and thousands separators for every changing number.",
+      "**Do** use one icon family (Material Rounded) at 20 to 24px.",
+      "**Do** keep fills and transitions on ease-out cubic (150 / 300 / 450ms) with no ink splash."
+    ],
+    "donts": [
+      "**Don't** put more than one summary ring on a screen, or color calories.",
+      "**Don't** use orange for data, headings or decoration, or use the data hues on buttons.",
+      "**Don't** add drop shadows, glow or neon to groups, cards or buttons; lift with tone instead.",
+      "**Don't** fill surfaces or buttons with gradients. A chart's area fill that fades its own series color to transparent is the only gradient this world uses.",
+      "**Don't** put light or white text on an orange fill.",
+      "**Don't** use emoji as icons or as display art.",
+      "**Don't** take visual cues from the legacy FitMe Default (AMOLED orange) or FitMe Ocean themes."
+    ]
+  }
+}

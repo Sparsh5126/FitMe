@@ -2,204 +2,95 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitme/core/theme/managers/theme_manager.dart';
 import 'package:fitme/core/theme/providers/theme_provider.dart';
+import 'package:fitme/core/theme/app_theme.dart';
+import 'package:fitme/core/widgets/grouped.dart';
 
 class ThemeSelectorScreen extends ConsumerWidget {
   const ThemeSelectorScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // We watch the provider so the UI updates when theme changes.
-    // However, activeThemeIdProvider doesn't cause the whole app to rebuild yet unless we use activeThemeConfigProvider in main.dart
+    // Watch the provider so the UI updates when the theme changes.
     final activeThemeId = ref.watch(activeThemeIdProvider);
     final availableThemes = ref.watch(availableThemesProvider);
-
-    // Get the current theme to style this screen
-    final currentTheme = ThemeManager.instance.activeTheme;
+    final followSystem = ThemeManager.instance.followSystem;
 
     return Scaffold(
-      backgroundColor: currentTheme.colors.backgroundPrimary,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 12, 16, 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      Icons.arrow_back_rounded,
-                      color: currentTheme.colors.textPrimary,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  Text(
-                    'App Theme',
-                    style: TextStyle(
-                      color: currentTheme.colors.textPrimary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Themes List
-            Expanded(
-              child: ListView.separated(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 10,
-                ),
-                itemCount: availableThemes.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: 16),
-                itemBuilder: (context, index) {
-                  final metadata = availableThemes[index];
-                  final isSelected = metadata.id == activeThemeId;
-
-                  return _ThemePreviewCard(
-                    metadata: metadata,
-                    isSelected: isSelected,
-                    onTap: () {
-                      ref
-                          .read(activeThemeIdProvider.notifier)
-                          .switchTheme(metadata.id);
-                    },
-                    currentTheme: currentTheme,
-                  );
-                },
-              ),
-            ),
-          ],
+      backgroundColor: AppTheme.background,
+      appBar: AppBar(title: const Text('Appearance')),
+      body: ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.only(
+          top: Space.s16,
+          bottom: MediaQuery.paddingOf(context).bottom + Space.s24,
         ),
+        children: [
+          // Automatic: follow the phone's light/dark setting.
+          InsetGroup(
+            children: [
+              GroupRow(
+                leading: Icon(
+                  Icons.brightness_auto_outlined,
+                  color: AppTheme.textSecondary,
+                ),
+                title: 'Automatic',
+                subtitle: 'Light by day, dark when your phone is dark',
+                trailing: followSystem ? const _Check() : null,
+                onTap: () => ref
+                    .read(activeThemeIdProvider.notifier)
+                    .followSystem(MediaQuery.platformBrightnessOf(context)),
+              ),
+            ],
+          ),
+
+          // Themes list
+          const GroupHeader('Themes'),
+          InsetGroup(
+            separatorIndent: Space.s16 + 24 + Space.s12,
+            children: [
+              for (final metadata in availableThemes)
+                GroupRow(
+                  leading: _Swatch(color: metadata.accentColor),
+                  title: metadata.name,
+                  subtitle: metadata.description,
+                  trailing: !followSystem && metadata.id == activeThemeId
+                      ? const _Check()
+                      : null,
+                  onTap: () => ref
+                      .read(activeThemeIdProvider.notifier)
+                      .switchTheme(metadata.id),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-class _ThemePreviewCard extends StatelessWidget {
-  final ThemeMetadata metadata;
-  final bool isSelected;
-  final VoidCallback onTap;
-  final dynamic currentTheme;
-
-  const _ThemePreviewCard({
-    required this.metadata,
-    required this.isSelected,
-    required this.onTap,
-    required this.currentTheme,
-  });
+class _Check extends StatelessWidget {
+  const _Check();
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: currentTheme.colors.surfacePrimary,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? currentTheme.colors.accent : Colors.transparent,
-            width: 2,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: currentTheme.colors.accent.withValues(alpha: 0.2),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : [],
-        ),
-        child: Row(
-          children: [
-            // Color Preview Circles
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [
-                    metadata.accentColor,
-                    metadata.accentColor.withValues(alpha: 0.5),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: isSelected
-                  ? Icon(
-                      Icons.check_rounded,
-                      color: currentTheme.colors.textPrimary,
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 16),
+  Widget build(BuildContext context) => Icon(
+    Icons.check_rounded,
+    color: AppTheme.isLight ? AppTheme.accentDark : AppTheme.accent,
+    size: 22,
+  );
+}
 
-            // Text Details
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    metadata.name,
-                    style: TextStyle(
-                      color: currentTheme.colors.textPrimary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    metadata.description,
-                    style: TextStyle(
-                      color: currentTheme.colors.textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+class _Swatch extends StatelessWidget {
+  final Color color;
+  const _Swatch({required this.color});
 
-            // Radio Indicator
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected
-                      ? currentTheme.colors.accent
-                      : currentTheme.colors.textSecondary.withValues(
-                          alpha: 0.3,
-                        ),
-                  width: 2,
-                ),
-              ),
-              child: isSelected
-                  ? Center(
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: currentTheme.colors.accent,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 24,
+    height: 24,
+    decoration: BoxDecoration(
+      color: color,
+      shape: BoxShape.circle,
+      border: Border.all(color: AppTheme.border, width: 0.5),
+    ),
+  );
 }

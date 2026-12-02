@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:fitme/core/theme/app_theme.dart';
+import 'package:fitme/core/widgets/grouped.dart';
 
 class SmartFoodCard extends StatelessWidget {
   final String id;
@@ -30,6 +31,8 @@ class SmartFoodCard extends StatelessWidget {
     required this.onDeleteSwipe,
   });
 
+  static const _tabular = [FontFeature.tabularFigures()];
+
   @override
   Widget build(BuildContext context) {
     // Formats the number nicely (e.g., "1 serving" or "150.5 g")
@@ -37,36 +40,47 @@ class SmartFoodCard extends StatelessWidget {
         ? consumedAmount.toInt().toString()
         : consumedAmount.toStringAsFixed(1);
 
+    const margin = EdgeInsets.symmetric(
+      horizontal: Space.page,
+      vertical: Space.s4,
+    );
+
     return Dismissible(
       key: Key(id),
       direction: DismissDirection.endToStart,
       onDismissed: (direction) => onDeleteSwipe(),
       background: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        padding: const EdgeInsets.only(right: 20),
+        margin: margin,
+        padding: const EdgeInsets.only(right: Space.s20),
         decoration: BoxDecoration(
-          color: Colors.redAccent.withOpacity(0.8),
-          borderRadius: BorderRadius.circular(16),
+          color: AppTheme.error,
+          borderRadius: BorderRadius.circular(Radii.md),
         ),
         alignment: Alignment.centerRight,
-        child: const Icon(Icons.delete_outline, color: Colors.white, size: 28),
+        child: Icon(
+          Icons.delete_outline_rounded,
+          color: FixedColors.mediaForeground,
+          size: 24,
+        ),
       ),
       child: GestureDetector(
         onTap: onDetailsTap,
         onDoubleTap: onEditDoubleTap,
         child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          padding: const EdgeInsets.all(16),
+          margin: margin,
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.s16,
+            vertical: Space.s12,
+          ),
           decoration: BoxDecoration(
             color: AppTheme.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.textSecondary.withOpacity(0.1)),
+            borderRadius: BorderRadius.circular(Radii.md),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
@@ -74,67 +88,64 @@ class SmartFoodCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          foodName,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                          displayName(foodName),
+                          style: AppTheme.text.body.copyWith(
+                            fontWeight: FontWeights.semibold,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 4),
-                        // NEW: Displays the logged quantity
+                        const SizedBox(height: Space.s2),
+                        // Displays the logged quantity
                         Text(
                           '$displayAmount $consumedUnit',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppTheme.textSecondary,
+                          style: AppTheme.text.label.copyWith(
+                            fontFeatures: _tabular,
                           ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: Space.s12),
                   Text(
-                    '$calories kcal',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.accent,
+                    '${formatCount(calories)} kcal',
+                    style: AppTheme.text.body.copyWith(
+                      fontWeight: FontWeights.semibold,
+                      fontFeatures: _tabular,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildMacroBadge('${protein}g Pro', Colors.blueAccent),
-                  _buildMacroBadge('${carbs}g Carb', Colors.orangeAccent),
-                  _buildMacroBadge('${fats}g Fat', Colors.purpleAccent),
-                ],
+              const SizedBox(height: Space.s8),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '${protein}g protein',
+                      style: TextStyle(color: AppTheme.readable(AppTheme.proteinColor)),
+                    ),
+                    TextSpan(
+                      text: '  ·  ',
+                      style: TextStyle(color: AppTheme.textDisabled),
+                    ),
+                    TextSpan(
+                      text: '${carbs}g carbs',
+                      style: TextStyle(color: AppTheme.readable(AppTheme.carbsColor)),
+                    ),
+                    TextSpan(
+                      text: '  ·  ',
+                      style: TextStyle(color: AppTheme.textDisabled),
+                    ),
+                    TextSpan(
+                      text: '${fats}g fat',
+                      style: TextStyle(color: AppTheme.readable(AppTheme.fatsColor)),
+                    ),
+                  ],
+                ),
+                style: AppTheme.text.label.copyWith(fontFeatures: _tabular),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMacroBadge(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.3)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.bold,
-          fontSize: 12,
         ),
       ),
     );

@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitme/core/theme/app_theme.dart';
+import 'package:fitme/core/widgets/grouped.dart';
 import 'package:fitme/features/dashboard/providers/user_provider.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
 import 'package:fitme/features/nutrition/repositories/nutrition_repository.dart';
-import 'package:fitme/features/fitpoints/providers/fitpoints_provider.dart';
-import 'package:fitme/features/fitpoints/models/fitpoints_models.dart';
+import 'package:fitme/features/consistency/providers/consistency_provider.dart';
+import 'package:fitme/features/consistency/models/consistency_models.dart';
+import 'package:fitme/features/insights/services/year_summary.dart';
+import 'package:fitme/features/gamification/screens/wrapped_screen.dart';
+import 'package:fitme/features/insights/screens/diet_analysis_screen.dart';
+import 'package:fitme/features/insights/screens/diet_plan_screen.dart';
+import 'package:fitme/features/recipes/screens/recipes_screen.dart';
 import 'package:fitme/features/workout/repositories/workout_repository.dart';
 import 'package:fitme/core/models/user_profile.dart';
 
@@ -15,6 +21,8 @@ enum InsightsPeriod { week, twoWeeks, month }
 class InsightsPeriodNotifier extends Notifier<InsightsPeriod> {
   @override
   InsightsPeriod build() => InsightsPeriod.week;
+
+  void set(InsightsPeriod period) => state = period;
 }
 
 final insightsPeriodProvider =
@@ -107,114 +115,112 @@ class InsightsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: SafeArea(
+        bottom: false, // content scrolls under the floating tab bar
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ── Header ─────────────────────────────
-                const Text(
-                  'Insights',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 26,
-                  ),
-                ),
-                const SizedBox(height: 20),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom + Space.s24,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const LargeTitle('Insights'),
+              const SizedBox(height: Space.s8),
 
-                // ── FitPoints ───────────────────────────
-                _FitPointsCard(profile: profile),
-                const SizedBox(height: 24),
+              // ── Streak + year summary ───────────────
+              const _YearSummaryCard(),
 
-                // ── Re-balancer summary ─────────────────
-                if (profile != null) _RebalancerCard(profile: profile),
-                const SizedBox(height: 24),
+              // ── AI diet tools (moved off the home page) ─────
+              const GroupHeader('Tools'),
+              const _DietToolsGroup(),
 
-                // ── Period selector ─────────────────────
-                const Text(
-                  'Trends',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _PeriodSelector(selected: period),
-                const SizedBox(height: 16),
+              // ── Re-balancer summary ─────────────────
+              if (profile != null) _RebalancerCard(profile: profile),
 
-                // ── Charts ──────────────────────────────
-                dataAsync.when(
-                  loading: () => Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(40),
-                      child: CircularProgressIndicator(color: AppTheme.accent),
+              // ── Period selector ─────────────────────
+              const GroupHeader('Trends'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                child: _PeriodSelector(selected: period),
+              ),
+              const SizedBox(height: Space.s16),
+
+              // ── Charts ──────────────────────────────
+              dataAsync.when(
+                loading: () => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(Space.s40),
+                    child: CircularProgressIndicator(
+                      color: AppTheme.textSecondary,
                     ),
                   ),
-                  error: (e, _) =>
-                      Text('$e', style: const TextStyle(color: Colors.red)),
-                  data: (data) => Column(
-                    children: [
-                      _MacroChart(
-                        data: data,
-                        macro: 'calories',
-                        color: AppTheme.accent,
-                        goal: profile?.dynamicCalories ?? 2000,
-                        label: 'Calories (kcal)',
-                      ),
-                      const SizedBox(height: 20),
-                      _MacroChart(
-                        data: data,
-                        macro: 'protein',
-                        color: Colors.blueAccent,
-                        goal: profile?.dynamicProtein ?? 150,
-                        label: 'Protein (g)',
-                      ),
-                      const SizedBox(height: 20),
-                      _MacroChart(
-                        data: data,
-                        macro: 'carbs',
-                        color: Colors.orangeAccent,
-                        goal: profile?.dynamicCarbs ?? 200,
-                        label: 'Carbs (g)',
-                      ),
-                      const SizedBox(height: 20),
-                      _MacroChart(
-                        data: data,
-                        macro: 'fats',
-                        color: Colors.purpleAccent,
-                        goal: profile?.dynamicFats ?? 55,
-                        label: 'Fats (g)',
-                      ),
-                      const SizedBox(height: 20),
-                      _MacroChart(
-                        data: data,
-                        macro: 'volume',
-                        color: Colors.greenAccent,
-                        goal: 5000,
-                        label: 'Workout Volume (kg)',
-                      ),
-                      const SizedBox(height: 20),
-                      _MacroChart(
-                        data: data,
-                        macro: 'sets',
-                        color: Colors.orangeAccent,
-                        goal: 15,
-                        label: 'Total Sets',
-                      ),
-                      const SizedBox(height: 32),
-                      _SummaryStats(data: data, profile: profile),
-                      const SizedBox(height: 16),
-                      // _WorkoutStats removed in favor of graphs
-                    ],
+                ),
+                error: (e, _) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                  child: Text(
+                    '$e',
+                    style: AppTheme.text.body.copyWith(color: AppTheme.error),
                   ),
                 ),
-                const SizedBox(height: 40),
-              ],
-            ),
+                data: (data) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    InsetGroup(
+                      children: [
+                        _MacroChart(
+                          data: data,
+                          macro: 'calories',
+                          color: AppTheme.caloriesColor,
+                          goal: profile?.dynamicCalories ?? 2000,
+                          label: 'Calories (kcal)',
+                        ),
+                        _MacroChart(
+                          data: data,
+                          macro: 'protein',
+                          color: AppTheme.proteinColor,
+                          goal: profile?.dynamicProtein ?? 150,
+                          label: 'Protein (g)',
+                        ),
+                        _MacroChart(
+                          data: data,
+                          macro: 'carbs',
+                          color: AppTheme.carbsColor,
+                          goal: profile?.dynamicCarbs ?? 200,
+                          label: 'Carbs (g)',
+                        ),
+                        _MacroChart(
+                          data: data,
+                          macro: 'fats',
+                          color: AppTheme.fatsColor,
+                          goal: profile?.dynamicFats ?? 55,
+                          label: 'Fats (g)',
+                        ),
+                      ],
+                    ),
+                    const GroupHeader('Workouts'),
+                    InsetGroup(
+                      children: [
+                        _MacroChart(
+                          data: data,
+                          macro: 'volume',
+                          color: AppTheme.success,
+                          goal: 5000,
+                          label: 'Workout Volume (kg)',
+                        ),
+                        _MacroChart(
+                          data: data,
+                          macro: 'sets',
+                          color: AppTheme.textSecondary,
+                          goal: 15,
+                          label: 'Total Sets',
+                        ),
+                      ],
+                    ),
+                    _SummaryStats(data: data, profile: profile),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -223,99 +229,204 @@ class InsightsScreen extends ConsumerWidget {
 }
 
 // ─────────────────────────────────────────────
-// FITPOINTS CARD
+// YEAR SUMMARY CARD (streak + this year's totals; tap for the full recap)
 // ─────────────────────────────────────────────
-class _FitPointsCard extends ConsumerWidget {
-  final dynamic profile;
-  const _FitPointsCard({required this.profile});
+class _YearSummaryCard extends ConsumerWidget {
+  const _YearSummaryCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final snapshotAsync = ref.watch(consistencySnapshotProvider);
+    final snap = ref.watch(consistencySnapshotProvider).value;
+    final yearAsync = ref.watch(yearSummaryProvider);
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppTheme.accent.withOpacity(0.8),
-            AppTheme.accent.withOpacity(0.3),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: snapshotAsync.when(
-        data: (snap) => Row(
-          children: [
-            Text(
-              _getTierEmoji(snap.consistencyTier),
-              style: const TextStyle(fontSize: 36),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'FitPoints • ${snap.consistencyTier.efficiencyLabel}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    '${snap.lifetimePoints.toInt()}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 40,
-                      fontWeight: FontWeight.w900,
-                      height: 1.1,
-                    ),
-                  ),
-                  Text(
-                    'Streak: ${snap.currentStreak} days • Momentum: ${snap.momentum.toInt()}%',
-                    style: const TextStyle(color: Colors.white70, fontSize: 11),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        loading: () =>
-            const Center(child: CircularProgressIndicator(color: Colors.white)),
-        error: (e, _) => const Row(
-          children: [
-            Text('🐦‍🔥', style: TextStyle(fontSize: 36)),
-            SizedBox(width: 16),
-            Text(
-              'FitPoints Unavailable',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
+    return InsetGroup(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const Scaffold(body: WrappedScreen()),
         ),
       ),
+      children: [
+        // Streak row
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.s16,
+            vertical: Space.s12,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: Space.s40,
+                height: Space.s40,
+                decoration: BoxDecoration(
+                  color: TileColors.orange,
+                  borderRadius: BorderRadius.circular(Radii.sm + 2),
+                ),
+                child: const Icon(
+                  Icons.local_fire_department_rounded,
+                  color: TileColors.glyph,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: Space.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${snap?.currentStreak ?? 0}-day streak',
+                      style: AppTheme.text.subheading.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: Space.s2),
+                    Text(
+                      'Longest ${snap?.longestStreak ?? 0} • '
+                      'Momentum ${(snap?.momentum ?? 0).toInt()}%',
+                      style: AppTheme.text.label,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: AppTheme.textDisabled,
+                size: 20,
+              ),
+            ],
+          ),
+        ),
+        // 2x2 stat grid
+        yearAsync.when(
+          data: (y) => Padding(
+            padding: const EdgeInsets.all(Space.s16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${y.year} so far', style: AppTheme.text.overline),
+                const SizedBox(height: Space.s12),
+                Row(
+                  children: [
+                    _YearStat(
+                      icon: Icons.event_available_outlined,
+                      color: TileColors.green,
+                      label: 'Days logged',
+                      value: formatCount(y.daysLogged),
+                    ),
+                    _YearStat(
+                      icon: Icons.egg_outlined,
+                      color: AppTheme.proteinColor,
+                      label: 'Protein-goal days',
+                      value: formatCount(y.proteinGoalDays),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.s16),
+                Row(
+                  children: [
+                    _YearStat(
+                      icon: Icons.local_fire_department_outlined,
+                      color: TileColors.orange,
+                      label: 'Avg kcal / day',
+                      value: formatCount(y.avgCalories),
+                    ),
+                    _YearStat(
+                      icon: Icons.fitness_center_outlined,
+                      color: TileColors.purple,
+                      label: 'Workouts',
+                      value: formatCount(y.workouts),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          loading: () => const SizedBox(height: Space.s40),
+          error: (_, _) => const SizedBox.shrink(),
+        ),
+      ],
     );
   }
+}
 
-  String _getTierEmoji(ConsistencyTier tier) {
-    return '🐦‍🔥';
+class _DietToolsGroup extends StatelessWidget {
+  const _DietToolsGroup();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tool(IconData icon, Color color, String label, Widget screen) =>
+        GroupRow(
+          leading: IconTile(icon, color),
+          title: label,
+          chevron: true,
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => screen),
+          ),
+        );
+
+    return InsetGroup(
+      separatorIndent: IconTile.separatorIndent,
+      children: [
+        tool(
+          Icons.analytics_outlined,
+          TileColors.indigo,
+          'Analyse Diet',
+          const DietAnalysisScreen(),
+        ),
+        tool(
+          Icons.restaurant_menu_outlined,
+          TileColors.green,
+          'Diet Plan',
+          const DietPlanScreen(),
+        ),
+        tool(
+          Icons.menu_book_outlined,
+          TileColors.orange,
+          'Recipes',
+          const RecipesScreen(),
+        ),
+      ],
+    );
+  }
+}
+
+class _YearStat extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String value;
+  const _YearStat({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Tinted to pass 3:1 against the card in both appearances.
+          Icon(icon, size: 18, color: AppTheme.readable(color)),
+          const SizedBox(height: Space.s4),
+          Text(
+            value,
+            style: AppTheme.text.statMedium.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          Text(label, style: AppTheme.text.label, maxLines: 1),
+        ],
+      ),
+    );
   }
 }
 
 // ─────────────────────────────────────────────
-// RE-BALANCER SUMMARY CARD
+// RE-BALANCER SUMMARY
 // ─────────────────────────────────────────────
 class _RebalancerCard extends StatelessWidget {
   final UserProfile profile;
@@ -338,138 +449,65 @@ class _RebalancerCard extends StatelessWidget {
 
     String fmt(int v) => v > 0 ? '+$v' : '$v';
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.accent.withOpacity(0.2)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppTheme.surface, AppTheme.surface.withOpacity(0.8)],
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppTheme.accent.withOpacity(0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.balance_rounded,
-                  color: AppTheme.accent,
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Weekly Re-balancer Active',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                      ),
-                    ),
-                    Text(
-                      'Compensating for earlier activity this week',
-                      style: TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _AdjustStat(
-                'Calories',
-                fmt(caloriesDiff),
-                AppTheme.accent,
-                'kcal',
-              ),
-              _AdjustStat('Protein', fmt(proteinDiff), Colors.blueAccent, 'g'),
-              _AdjustStat('Carbs', fmt(carbsDiff), Colors.orangeAccent, 'g'),
-              _AdjustStat('Fats', fmt(fatsDiff), Colors.purpleAccent, 'g'),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'The rebalancer spreads your calorie debt/credit across remaining days to help you hit your weekly average goal safely.',
-            style: TextStyle(
-              color: AppTheme.textSecondary,
-              fontSize: 10,
-              fontStyle: FontStyle.italic,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AdjustStat extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  final String unit;
-  const _AdjustStat(this.label, this.value, this.color, this.unit);
-
-  @override
-  Widget build(BuildContext context) {
-    final isIncrease = value.startsWith('+');
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(color: AppTheme.textSecondary, fontSize: 10),
-        ),
-        const SizedBox(height: 4),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
+        const GroupHeader('Weekly re-balancer'),
+        InsetGroup(
           children: [
-            Text(
-              value,
-              style: TextStyle(
-                color: isIncrease ? Colors.greenAccent : Colors.orangeAccent,
-                fontWeight: FontWeight.w900,
-                fontSize: 16,
-              ),
+            GroupRow(
+              leading: const IconTile(Icons.balance_outlined, TileColors.green),
+              title: 'Active',
+              subtitle: 'Compensating for earlier activity this week',
             ),
-            const SizedBox(width: 1),
-            Text(
-              unit,
-              style: TextStyle(
-                color: (isIncrease ? Colors.greenAccent : Colors.orangeAccent)
-                    .withOpacity(0.5),
-                fontSize: 10,
-              ),
-            ),
+            _AdjustRow('Calories', fmt(caloriesDiff), 'kcal'),
+            _AdjustRow('Protein', fmt(proteinDiff), 'g'),
+            _AdjustRow('Carbs', fmt(carbsDiff), 'g'),
+            _AdjustRow('Fats', fmt(fatsDiff), 'g'),
           ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.page + Space.s16,
+            Space.s8,
+            Space.page + Space.s16,
+            0,
+          ),
+          child: Text(
+            'The rebalancer spreads your calorie debt/credit across remaining days to help you hit your weekly average goal safely.',
+            style: AppTheme.text.caption,
+          ),
         ),
       ],
     );
   }
 }
 
+class _AdjustRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final String unit;
+  const _AdjustRow(this.label, this.value, this.unit);
+
+  @override
+  Widget build(BuildContext context) {
+    final isIncrease = value.startsWith('+');
+    return GroupRow(
+      title: label,
+      trailing: Text(
+        '$value $unit',
+        style: AppTheme.text.body.copyWith(
+          color: isIncrease ? AppTheme.success : AppTheme.warning,
+          fontWeight: FontWeights.semibold,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+}
+
 // ─────────────────────────────────────────────
-// PERIOD SELECTOR
+// PERIOD SELECTOR (neutral segmented control)
 // ─────────────────────────────────────────────
 class _PeriodSelector extends ConsumerWidget {
   final InsightsPeriod selected;
@@ -483,39 +521,56 @@ class _PeriodSelector extends ConsumerWidget {
       (InsightsPeriod.month, '1 Month'),
     ];
 
-    return Row(
-      children: options.map((o) {
-        final isSelected = selected == o.$1;
-        return Expanded(
-          child: GestureDetector(
-            onTap: () => ref.read(insightsPeriodProvider.notifier).state = o.$1,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppTheme.accent.withOpacity(0.15)
-                    : AppTheme.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isSelected ? AppTheme.accent : Colors.transparent,
-                  width: 1.5,
+    return Container(
+      padding: const EdgeInsets.all(Space.s2),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceSecondary,
+        borderRadius: BorderRadius.circular(Radii.sm + Space.s2),
+      ),
+      child: Row(
+        children: options.map((o) {
+          final isSelected = selected == o.$1;
+          return Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => ref.read(insightsPeriodProvider.notifier).set(o.$1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(vertical: Space.s8),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? (AppTheme.isLight
+                            ? AppTheme.surface
+                            : AppTheme.surfaceElevated)
+                      : AppTheme.surfaceSecondary.withValues(alpha: 0),
+                  borderRadius: BorderRadius.circular(Radii.sm),
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: FixedColors.shadow.withValues(alpha: 0.08),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ]
+                      : null,
                 ),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                o.$2,
-                style: TextStyle(
-                  color: isSelected ? AppTheme.accent : AppTheme.textSecondary,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  fontSize: 13,
+                alignment: Alignment.center,
+                child: Text(
+                  o.$2,
+                  style: AppTheme.text.label.copyWith(
+                    color: isSelected
+                        ? AppTheme.textPrimary
+                        : AppTheme.textSecondary,
+                    fontWeight: isSelected
+                        ? FontWeights.semibold
+                        : FontWeights.medium,
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-      }).toList(),
+          );
+        }).toList(),
+      ),
     );
   }
 }
@@ -570,37 +625,34 @@ class _MacroChart extends StatelessWidget {
         ? goal
         : (maxVal * 1.2).round();
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    const tabular = [FontFeature.tabularFigures()];
+
+    return Padding(
+      padding: const EdgeInsets.all(Space.s16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppTheme.text.body.copyWith(
+                    fontWeight: FontWeights.semibold,
+                  ),
                 ),
               ),
               Text(
-                'avg $avg',
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
+                'avg ${formatCount(avg)}',
+                style: AppTheme.text.label.copyWith(
+                  color: AppTheme.readable(color),
+                  fontWeight: FontWeights.semibold,
+                  fontFeatures: tabular,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.s16),
           SizedBox(
             height: 100,
             child: CustomPaint(
@@ -610,25 +662,29 @@ class _MacroChart extends StatelessWidget {
                 goal: goal,
                 maxVal: chartMax,
                 color: color,
+                gridColor: AppTheme.border,
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: Space.s8),
           // X-axis labels (first and last date)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 _shortDate(data.first.date),
-                style: TextStyle(color: AppTheme.textSecondary, fontSize: 10),
+                style: AppTheme.text.caption.copyWith(fontFeatures: tabular),
               ),
               Text(
-                'Goal: $goal',
-                style: TextStyle(color: color.withOpacity(0.7), fontSize: 10),
+                'Goal: ${formatCount(goal)}',
+                style: AppTheme.text.caption.copyWith(
+                  color: AppTheme.readable(color),
+                  fontFeatures: tabular,
+                ),
               ),
               Text(
                 _shortDate(data.last.date),
-                style: TextStyle(color: AppTheme.textSecondary, fontSize: 10),
+                style: AppTheme.text.caption.copyWith(fontFeatures: tabular),
               ),
             ],
           ),
@@ -645,24 +701,35 @@ class _LinePainter extends CustomPainter {
   final int goal;
   final int maxVal;
   final Color color;
+  final Color gridColor;
 
   _LinePainter({
     required this.values,
     required this.goal,
     required this.maxVal,
     required this.color,
+    required this.gridColor,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty) return;
 
+    // Gridlines: top, middle, baseline.
+    final gridPaint = Paint()
+      ..color = gridColor
+      ..strokeWidth = 0.5;
+    for (final f in const [0.0, 0.5, 1.0]) {
+      final y = size.height * f;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
     final goalY = size.height - (goal / maxVal * size.height);
 
     // Goal line (dashed)
     final goalPaint = Paint()
-      ..color = color.withOpacity(0.3)
-      ..strokeWidth = 1.5;
+      ..color = color.withValues(alpha: 0.4)
+      ..strokeWidth = 1;
     for (double x = 0; x < size.width; x += 10) {
       canvas.drawLine(
         Offset(x, goalY),
@@ -695,11 +762,12 @@ class _LinePainter extends CustomPainter {
     fillPath.lineTo((values.length - 1) * stepX, size.height);
     fillPath.close();
 
+    // Subtle fade under the line.
     canvas.drawPath(
       fillPath,
       Paint()
         ..shader = LinearGradient(
-          colors: [color.withOpacity(0.3), color.withOpacity(0.0)],
+          colors: [color.withValues(alpha: 0.12), color.withValues(alpha: 0.0)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
@@ -709,7 +777,7 @@ class _LinePainter extends CustomPainter {
     // Line
     final linePaint = Paint()
       ..color = color
-      ..strokeWidth = 2.5
+      ..strokeWidth = 2
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
     final linePath = Path();
@@ -740,12 +808,17 @@ class _LinePainter extends CustomPainter {
       final y =
           size.height -
           (values[i] / maxVal * size.height).clamp(0, size.height);
-      canvas.drawCircle(Offset(x, y), 3, dotPaint);
+      canvas.drawCircle(Offset(x, y), 2.5, dotPaint);
     }
   }
 
   @override
-  bool shouldRepaint(_LinePainter old) => old.values != values;
+  bool shouldRepaint(_LinePainter old) =>
+      old.values != values ||
+      old.color != color ||
+      old.gridColor != gridColor ||
+      old.goal != goal ||
+      old.maxVal != maxVal;
 }
 
 // ─────────────────────────────────────────────
@@ -772,35 +845,23 @@ class _SummaryStats extends StatelessWidget {
     final totalWorkouts = data.fold<int>(0, (sum, d) => sum + d.workoutCount);
     final totalVolume = data.fold<int>(0, (sum, d) => sum + d.workoutVolume);
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Period Summary',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const GroupHeader('Period summary'),
+        InsetGroup(
+          children: [
+            _SummaryRow('Days logged', '$daysLogged / ${data.length}'),
+            _SummaryRow('Avg. protein', '${avgProtein}g / day'),
+            _SummaryRow('Protein goal hit', '$goalHits / ${data.length} days'),
+            _SummaryRow('Total Workouts', '$totalWorkouts'),
+            _SummaryRow(
+              'Total Volume',
+              '${(totalVolume / 1000).toStringAsFixed(1)}k kg',
             ),
-          ),
-          const SizedBox(height: 14),
-          _SummaryRow('Days logged', '$daysLogged / ${data.length}'),
-          _SummaryRow('Avg. protein', '${avgProtein}g / day'),
-          _SummaryRow('Protein goal hit', '$goalHits / ${data.length} days'),
-          const Divider(color: Colors.white10, height: 24),
-          _SummaryRow('Total Workouts', '$totalWorkouts'),
-          _SummaryRow(
-            'Total Volume',
-            '${(totalVolume / 1000).toStringAsFixed(1)}k kg',
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -812,20 +873,14 @@ class _SummaryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: TextStyle(color: AppTheme.textSecondary)),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
+    return GroupRow(
+      title: label,
+      trailing: Text(
+        value,
+        style: AppTheme.text.body.copyWith(
+          color: AppTheme.textSecondary,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
     );
   }
@@ -853,46 +908,4 @@ class DayMacros {
     required this.workoutSets,
     required this.workoutCount,
   });
-}
-// Note: _WorkoutStats removed as requested in favor of line graph
-
-class _StatCard extends StatelessWidget {
-  final String label, value;
-  final Color color;
-  const _StatCard({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                color: color,
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textSecondary, fontSize: 11),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

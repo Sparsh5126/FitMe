@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fitme/core/theme/app_theme.dart';
 import 'package:fitme/core/widgets/oil_level_selector.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
 import 'package:fitme/features/nutrition/providers/nutrition_provider.dart';
 import 'package:fitme/features/nutrition/providers/oil_level_provider.dart';
+import 'package:fitme/core/widgets/grouped.dart';
 
 class QuantitySelectionScreen extends ConsumerStatefulWidget {
   final FoodItem baseFood;
@@ -29,30 +31,61 @@ class _QuantitySelectionScreenState
   late TextEditingController _amountController;
   late String _selectedUnit;
   late FoodItem _scaled;
+  late List<String> _validUnits;
   bool _logging = false;
   OilLevel _oilLevel = OilLevel.normal;
   bool _isOily = false;
 
-  static const _units = [
-    'g',
-    'kg',
-    'ml',
-    'l',
-    'piece',
-    'serving',
-    'cup',
-    'tbsp',
-    'tsp',
-    'slice',
-    'katori',
-    'plate',
-    'scoop',
-    'bar',
-  ];
+  List<String> _getValidUnits(FoodItem food) {
+    final u = food.consumedUnit.toLowerCase();
+    final isVolume = ['ml', 'l', 'cup', 'tbsp', 'tsp'].contains(u);
+    if (isVolume) {
+      final list = ['ml', 'l', 'cup', 'tbsp', 'tsp', 'serving'];
+      if (!list.contains(u)) list.insert(0, u);
+      return list;
+    }
+    final isCount = [
+      'piece',
+      'slice',
+      'katori',
+      'plate',
+      'scoop',
+      'bar',
+    ].contains(u);
+    if (isCount) {
+      final list = [
+        'g',
+        'kg',
+        u,
+        'piece',
+        'serving',
+        'plate',
+        'katori',
+        'slice',
+        'scoop',
+        'bar',
+      ];
+      return list.toSet().toList();
+    }
+    final list = [
+      'g',
+      'kg',
+      'piece',
+      'serving',
+      'katori',
+      'plate',
+      'slice',
+      'scoop',
+      'bar',
+    ];
+    if (!list.contains(u)) list.insert(0, u);
+    return list;
+  }
 
   @override
   void initState() {
     super.initState();
+    _validUnits = _getValidUnits(widget.baseFood);
     _selectedUnit = widget.baseFood.consumedUnit;
     _amountController = TextEditingController(
       text: widget.baseFood.consumedAmount % 1 == 0
@@ -61,6 +94,7 @@ class _QuantitySelectionScreenState
     );
     _scaled = widget.baseFood;
     _amountController.addListener(_onAmountChanged);
+    _loadLastUsed();
     _isOily = isOilyIndianFood(widget.baseFood.name);
     if (_isOily) {
       // Load persisted preference after first frame so ref is ready
@@ -76,6 +110,24 @@ class _QuantitySelectionScreenState
           });
         }
       });
+    }
+  }
+
+  Future<void> _loadLastUsed() async {
+    final prefs = await SharedPreferences.getInstance();
+    final lastUnit = prefs.getString('last_unit_${widget.baseFood.id}');
+    final lastQty = prefs.getDouble('last_qty_${widget.baseFood.id}');
+    if (!mounted) return;
+    if (lastUnit != null && _validUnits.contains(lastUnit)) {
+      setState(() {
+        _selectedUnit = lastUnit;
+        if (lastQty != null && lastQty > 0) {
+          _amountController.text = lastQty % 1 == 0
+              ? lastQty.toInt().toString()
+              : lastQty.toString();
+        }
+      });
+      _onAmountChanged();
     }
   }
 
@@ -195,6 +247,12 @@ class _QuantitySelectionScreenState
   Future<void> _logFood() async {
     setState(() => _logging = true);
     HapticFeedback.mediumImpact();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('last_unit_${widget.baseFood.id}', _selectedUnit);
+    final parsedQty = double.tryParse(_amountController.text);
+    if (parsedQty != null) {
+      await prefs.setDouble('last_qty_${widget.baseFood.id}', parsedQty);
+    }
     final isEdit = widget.editItemId != null;
     final food = _scaled.copyWith(
       id: isEdit
@@ -210,6 +268,9 @@ class _QuantitySelectionScreenState
       await ref.read(foodActionsProvider).logFood(food);
     }
     if (mounted) {
+      // Grab the messenger before popping: this screen's context is gone after.
+      final messenger = ScaffoldMessenger.of(context);
+      final actions = ref.read(foodActionsProvider);
       if (widget.popToHome) {
         Navigator.of(
           context,
@@ -217,14 +278,22 @@ class _QuantitySelectionScreenState
       } else {
         Navigator.pop(context, true);
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${food.name} ${isEdit ? 'updated' : 'logged'}! ✓'),
-          backgroundColor: AppTheme.accent.withOpacity(0.9),
-          duration: const Duration(seconds: 1),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              '${displayName(food.name)} ${isEdit ? 'updated' : 'logged'} · ${food.calories} kcal',
+            ),
+            duration: const Duration(seconds: 3),
+            action: isEdit
+                ? null
+                : SnackBarAction(
+                    label: 'Undo',
+                    onPressed: () => actions.deleteFood(food.id),
+                  ),
+          ),
+        );
     }
   }
 
@@ -271,64 +340,44 @@ class _QuantitySelectionScreenState
   @override
   Widget build(BuildContext context) {
     final hint = _servingHint();
+    final food = widget.baseFood;
+    final hasIngredientItems =
+        food.ingredientItems != null && food.ingredientItems!.isNotEmpty;
+    final hasIngredients =
+        hasIngredientItems ||
+        (food.ingredients != null && food.ingredients!.isNotEmpty);
+    const tabular = [FontFeature.tabularFigures()];
 
     return Scaffold(
       backgroundColor: AppTheme.background,
+      appBar: AppBar(
+        title: Text(
+          displayName(food.name),
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Header ──────────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 12, 16, 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back_rounded,
-                      color: Colors.white,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  Expanded(
-                    child: Text(
-                      widget.baseFood.name,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
             Expanded(
-              child: SingleChildScrollView(
+              child: ListView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ── Quantity input ───────────────────────────────
-                    Text(
-                      'Quantity',
-                      style: TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 13,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    Row(
+                padding: const EdgeInsets.only(bottom: Space.s24),
+                children: [
+                  // ── Quantity input ───────────────────────────────
+                  const GroupHeader('Quantity'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                    child: Row(
                       children: [
                         _AdjustBtn(
                           icon: Icons.remove_rounded,
+                          tooltip: 'Decrease',
                           onTap: () => _adjustAmount(-1),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: Space.s12),
                         Expanded(
                           child: TextField(
                             controller: _amountController,
@@ -336,10 +385,9 @@ class _QuantitySelectionScreenState
                               decimal: true,
                             ),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
+                            style: AppTheme.text.stat.copyWith(
+                              fontWeight: FontWeights.bold,
+                              fontFeatures: tabular,
                             ),
                             inputFormatters: [
                               FilteringTextInputFormatter.allow(
@@ -349,12 +397,14 @@ class _QuantitySelectionScreenState
                             decoration: InputDecoration(
                               filled: true,
                               fillColor: AppTheme.surface,
+                              suffixText: _selectedUnit,
+                              suffixStyle: AppTheme.text.bodySecondary,
                               border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(Radii.md),
                                 borderSide: BorderSide.none,
                               ),
                               focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(Radii.md),
                                 borderSide: BorderSide(
                                   color: AppTheme.accent,
                                   width: 1.5,
@@ -363,237 +413,187 @@ class _QuantitySelectionScreenState
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: Space.s12),
                         _AdjustBtn(
                           icon: Icons.add_rounded,
+                          tooltip: 'Increase',
                           onTap: () => _adjustAmount(1),
                         ),
                       ],
                     ),
+                  ),
 
-                    // ── Issue 3: Serving size hint ───────────────────
-                    if (hint != null) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.accent.withOpacity(0.07),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: AppTheme.accent.withOpacity(0.2),
-                          ),
-                        ),
-                        child: Text(
-                          hint,
-                          style: TextStyle(
-                            color: AppTheme.textSecondary,
-                            fontSize: 12,
-                            height: 1.5,
-                          ),
-                        ),
+                  // ── Issue 3: Serving size hint ───────────────────
+                  if (hint != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.page + Space.s16,
+                        Space.s8,
+                        Space.page + Space.s16,
+                        0,
                       ),
-                    ],
-
-                    const SizedBox(height: 16),
-
-                    // ── Unit selector ────────────────────────────────
-                    Text(
-                      'Unit',
-                      style: TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 13,
+                      child: Text(
+                        hint,
+                        style: AppTheme.text.label.copyWith(height: 1.4),
                       ),
                     ),
-                    const SizedBox(height: 10),
 
-                    SizedBox(
-                      height: 40,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _units.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 8),
-                        itemBuilder: (_, i) {
-                          final unit = _units[i];
-                          final isSelected = unit == _selectedUnit;
-                          return GestureDetector(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              _changeUnit(unit);
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
+                  // ── Unit selector ────────────────────────────────
+                  const GroupHeader('Unit'),
+                  SizedBox(
+                    height: 36,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                      itemCount: _validUnits.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: Space.s8),
+                      itemBuilder: (_, i) {
+                        final unit = _validUnits[i];
+                        final isSelected = unit == _selectedUnit;
+                        return GestureDetector(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            _changeUnit(unit);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: Space.s16,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AppTheme.textPrimary
+                                  : AppTheme.surface,
+                              borderRadius: BorderRadius.circular(Radii.pill),
+                            ),
+                            child: Text(
+                              unit,
+                              style: AppTheme.text.label.copyWith(
                                 color: isSelected
-                                    ? AppTheme.accent.withOpacity(0.15)
-                                    : AppTheme.surface,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? AppTheme.accent
-                                      : Colors.transparent,
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Text(
-                                unit,
-                                style: TextStyle(
-                                  color: isSelected
-                                      ? AppTheme.accent
-                                      : AppTheme.textSecondary,
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                  fontSize: 13,
-                                ),
+                                    ? AppTheme.background
+                                    : AppTheme.textPrimary,
+                                fontWeight: isSelected
+                                    ? FontWeights.semibold
+                                    : FontWeights.medium,
                               ),
                             ),
-                          );
-                        },
-                      ),
+                          ),
+                        );
+                      },
                     ),
+                  ),
 
-                    // ── Oil/Richness Slider (oily Indian foods only) ─
-                    if (_isOily) ...[
-                      const SizedBox(height: 20),
-                      OilLevelSelector(
+                  // ── Oil/Richness Slider (oily Indian foods only) ─
+                  if (_isOily)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.page,
+                        Space.s24,
+                        Space.page,
+                        0,
+                      ),
+                      child: OilLevelSelector(
                         value: _oilLevel,
                         onChanged: _onOilLevelChanged,
                       ),
-                    ],
-
-                    const SizedBox(height: 28),
-
-                    // ── Live macro preview ───────────────────────────
-                    Text(
-                      'Nutritional Values',
-                      style: TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 13,
-                      ),
                     ),
-                    const SizedBox(height: 10),
 
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: AppTheme.surface,
-                        borderRadius: BorderRadius.circular(16),
+                  // ── Live macro preview ───────────────────────────
+                  const GroupHeader('Nutrition'),
+                  InsetGroup(
+                    children: [
+                      GroupRow(
+                        title: 'Calories',
+                        trailing: Text(
+                          '${formatCount(_scaled.calories)} kcal',
+                          style: AppTheme.text.body.copyWith(
+                            fontWeight: FontWeights.semibold,
+                            fontFeatures: tabular,
+                          ),
+                        ),
                       ),
-                      child: Column(
+                      _MacroRow(
+                        label: 'Protein',
+                        grams: _scaled.protein,
+                        color: AppTheme.proteinColor,
+                      ),
+                      _MacroRow(
+                        label: 'Carbs',
+                        grams: _scaled.carbs,
+                        color: AppTheme.carbsColor,
+                      ),
+                      _MacroRow(
+                        label: 'Fats',
+                        grams: _scaled.fats,
+                        color: AppTheme.fatsColor,
+                      ),
+                    ],
+                  ),
+
+                  // ── Ingredients display (Item 9) ────────────────────────
+                  if (hasIngredients) ...[
+                    const GroupHeader('Ingredients'),
+                    InsetGroup(
+                      children: [
+                        if (hasIngredientItems)
+                          for (final item in food.ingredientItems!)
+                            GroupRow(
+                              title: item.name,
+                              trailing: Text(
+                                '${item.quantity} ${item.unit}',
+                                style: AppTheme.text.bodySecondary.copyWith(
+                                  fontFeatures: tabular,
+                                ),
+                              ),
+                            )
+                        else
+                          for (final ing in food.ingredients!) GroupRow(title: ing),
+                      ],
+                    ),
+                  ],
+
+                  if (food.isAiLogged)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.page + Space.s16,
+                        Space.s16,
+                        Space.page + Space.s16,
+                        0,
+                      ),
+                      child: Row(
                         children: [
-                          Text(
-                            '${_scaled.calories}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 40,
-                              fontWeight: FontWeight.w900,
-                            ),
+                          Icon(
+                            Icons.auto_awesome_outlined,
+                            size: 16,
+                            color: AppTheme.info,
                           ),
-                          Text(
-                            'kcal',
-                            style: TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 13,
+                          const SizedBox(width: Space.s8),
+                          Expanded(
+                            child: Text(
+                              'AI-estimated values. Macros may vary.',
+                              style: AppTheme.text.label,
                             ),
-                          ),
-                          const SizedBox(height: 20),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: [
-                              _MacroCell(
-                                label: 'Protein',
-                                value: '${_scaled.protein}g',
-                                color: Colors.blueAccent,
-                              ),
-                              _Divider(),
-                              _MacroCell(
-                                label: 'Carbs',
-                                value: '${_scaled.carbs}g',
-                                color: Colors.orangeAccent,
-                              ),
-                              _Divider(),
-                              _MacroCell(
-                                label: 'Fats',
-                                value: '${_scaled.fats}g',
-                                color: Colors.purpleAccent,
-                              ),
-                            ],
                           ),
                         ],
                       ),
                     ),
-
-                    const SizedBox(height: 16),
-
-                    if (widget.baseFood.isAiLogged)
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.amberAccent.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.amberAccent.withOpacity(0.3),
-                          ),
-                        ),
-                        child: const Row(
-                          children: [
-                            Text('🪄', style: TextStyle(fontSize: 14)),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'AI-estimated values. Macros may vary.',
-                                style: TextStyle(
-                                  color: Colors.amberAccent,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
+                ],
               ),
             ),
 
             // ── Log button ───────────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: _logging ? null : _logFood,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.accent,
-                    foregroundColor: AppTheme.background,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: _logging
-                      ? CircularProgressIndicator(
-                          color: AppTheme.background,
-                          strokeWidth: 2,
-                        )
-                      : const Text(
-                          'Log Food',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                ),
+              padding: const EdgeInsets.fromLTRB(
+                Space.page,
+                Space.s8,
+                Space.page,
+                Space.s16,
+              ),
+              child: PrimaryButton(
+                label: widget.editItemId != null ? 'Save' : 'Log Food',
+                loading: _logging,
+                onPressed: _logFood,
               ),
             ),
           ],
@@ -605,68 +605,64 @@ class _QuantitySelectionScreenState
 
 class _AdjustBtn extends StatelessWidget {
   final IconData icon;
+  final String tooltip;
   final VoidCallback onTap;
-  const _AdjustBtn({required this.icon, required this.onTap});
+  const _AdjustBtn({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(14),
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(Radii.md),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Icon(icon, color: AppTheme.textPrimary),
+          ),
         ),
-        child: Icon(icon, color: AppTheme.accent),
       ),
     );
   }
 }
 
-class _MacroCell extends StatelessWidget {
+class _MacroRow extends StatelessWidget {
   final String label;
-  final String value;
+  final int grams;
   final Color color;
-  const _MacroCell({
+  const _MacroRow({
     required this.label,
-    required this.value,
+    required this.grams,
     required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: TextStyle(
-            color: color,
-            fontSize: 20,
-            fontWeight: FontWeight.w900,
-          ),
+    return GroupRow(
+      leading: Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      title: label,
+      trailing: Text(
+        '${grams}g',
+        style: AppTheme.text.body.copyWith(
+          fontWeight: FontWeights.semibold,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
-        ),
-      ],
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 36,
-      color: Colors.white.withOpacity(0.08),
+      ),
     );
   }
 }

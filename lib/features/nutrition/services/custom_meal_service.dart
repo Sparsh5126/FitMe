@@ -1,44 +1,33 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:uuid/uuid.dart';
+import 'package:fitme/core/storage/local_store.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
 import 'package:fitme/features/nutrition/models/custom_meal_ingredient.dart';
 
-/// Handles CRUD for user-created custom recipes / meals stored in Firestore.
-///
-/// Writes to users/{uid}/custom_meals — the same collection watched by
-/// NutritionRepository.watchCustomMeals() — with an extra [ingredientItems]
-/// array for full round-trip ingredient data.
+/// CRUD for user-created custom meals, stored on-device in the same
+/// collection that NutritionRepository.watchCustomMeals() reads, with an extra
+/// [ingredientItems] list so the form can reload ingredients in edit mode.
 class CustomMealService {
-  static FirebaseFirestore get _db => FirebaseFirestore.instance;
-  static String? get _uid => FirebaseAuth.instance.currentUser?.uid;
+  static const _col = StoreKeys.customMeals;
 
-  static CollectionReference<Map<String, dynamic>> _col() {
-    final uid = _uid;
-    if (uid == null) throw Exception('User not logged in');
-    return _db.collection('users').doc(uid).collection('custom_meals');
-  }
+  static List<FoodItem> _sorted(List<Map<String, dynamic>> rows) =>
+      rows.map((m) => FoodItem.fromMap(m, m['id'] as String?)).toList()
+        ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
   // ── Read ──────────────────────────────────────────────────────────────────
 
-  /// Stream of all custom meals as [FoodItem]s, ordered by timestamp desc.
-  static Stream<List<FoodItem>> stream() {
-    return _col()
-        .orderBy('timestamp', descending: true)
-        .snapshots()
-        .map((snap) => snap.docs.map((d) => _foodFromDoc(d)).toList());
-  }
+  /// Stream of all custom meals, newest first.
+  static Stream<List<FoodItem>> stream() =>
+      LocalStore.watch(_col).map(_sorted);
 
   /// One-shot fetch of all custom meals.
-  static Future<List<FoodItem>> fetchAll() async {
-    final snap = await _col().orderBy('timestamp', descending: true).get();
-    return snap.docs.map(_foodFromDoc).toList();
-  }
+  static Future<List<FoodItem>> fetchAll() async =>
+      _sorted(await LocalStore.all(_col));
 
-  /// Fetches the full ingredient list for a given custom meal id.
+  /// The full ingredient list for a custom meal.
   static Future<List<CustomMealIngredient>> fetchIngredients(String id) async {
-    final doc = await _col().doc(id).get();
-    if (!doc.exists) return [];
-    final data = doc.data()!;
+    final rows = await LocalStore.all(_col);
+    final data = rows.where((m) => m['id'] == id).firstOrNull;
+    if (data == null) return [];
     final raw = data['ingredientItems'] as List<dynamic>? ?? [];
     return raw
         .map(
@@ -50,24 +39,26 @@ class CustomMealService {
 
   // ── Write ─────────────────────────────────────────────────────────────────
 
-  /// Create a new custom meal. Returns the generated document id.
+  /// Create a new custom meal. Returns its id.
   static Future<String> create(CustomMealDraft draft) async {
-    final doc = _col().doc();
-    await doc.set(_toMap(doc.id, draft));
-    return doc.id;
+    final id = const Uuid().v4();
+    await LocalStore.put(_col, id, _toMap(id, draft));
+    return id;
   }
 
   /// Update an existing custom meal.
   static Future<void> update(String id, CustomMealDraft draft) async {
-    await _col().doc(id).set(_toMap(id, draft));
+    await LocalStore.deleteWhere(_col, (m) => m['id'] == id);
+    await LocalStore.put(_col, id, _toMap(id, draft));
   }
 
   /// Delete a custom meal.
-  static Future<void> delete(String id) => _col().doc(id).delete();
+  static Future<void> delete(String id) =>
+      LocalStore.deleteWhere(_col, (m) => m['id'] == id);
 
   // ── Serialisation ─────────────────────────────────────────────────────────
 
-  /// Builds the Firestore map. Stores FoodItem-compatible fields AND the full
+  /// Builds the stored map. Stores FoodItem-compatible fields AND the full
   /// ingredient list so the form can reload them in edit mode.
   static Map<String, dynamic> _toMap(String id, CustomMealDraft draft) {
     final totalCal = draft.ingredients.fold<int>(0, (s, i) => s + i.calories);
@@ -102,9 +93,6 @@ class CustomMealService {
     };
   }
 
-  static FoodItem _foodFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    return FoodItem.fromMap(doc.data()!, doc.id);
-  }
 }
 
 // ── Draft DTO ─────────────────────────────────────────────────────────────────

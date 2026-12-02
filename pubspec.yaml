@@ -16,20 +16,15 @@ dependencies:
   flutter_riverpod: ^3.2.1
   google_fonts: ^8.0.2
   percent_indicator: ^4.2.5
-  firebase_core: ^4.4.0
-  cloud_firestore: ^6.1.2
-  firebase_auth: ^6.1.4
   http: ^1.6.0
   uuid: ^4.0.0
-  flutter_dotenv: ^6.0.1
   share_plus: ^12.0.2
   mobile_scanner: ^5.0.0
   image_picker: ^1.1.0
+  camera: ^0.11.0+2
   speech_to_text: ^7.3.0
   shared_preferences: ^2.2.2
-  health: ^13.3.1
-  permission_handler: ^11.3.0
-  google_sign_in: ^6.2.1
+  flutter_secure_storage: ^9.2.2
   url_launcher: ^6.3.2
   intl: ^0.20.2
   path_provider: 2.1.2
@@ -43,6 +38,24 @@ flutter:
 
   assets:
     - assets/common_foods.json
-    - .env
     - assets/progression_trees.json
     - assets/brands_india.json
+    # Bundled Inter: google_fonts finds these by file name, so text never
+    # falls back to Roboto when the first launch is offline.
+    - assets/fonts/
+
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/Inter-Black.ttf
+          weight: 900

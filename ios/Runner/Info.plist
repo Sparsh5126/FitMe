@@ -45,5 +45,13 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>FitMe uses the camera to scan food and barcodes.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>FitMe lets you pick a food photo from your library.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>FitMe uses the microphone when you speak a meal into chat.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>FitMe turns your spoken meal into text.</string>
 </dict>
 </plist>

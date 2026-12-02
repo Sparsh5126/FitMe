@@ -37,6 +37,9 @@ class CustomMealIngredient {
     required this.baseFat,
   });
 
+  /// Compatibility getter used by the UI layer.
+  double get quantity => amount;
+
   factory CustomMealIngredient.fromFoodItem(FoodItem food) {
     return CustomMealIngredient(
       foodId: food.id,

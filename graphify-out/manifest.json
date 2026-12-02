@@ -71,6 +71,10 @@
     "mtime": 1778662037.910404,
     "hash": "c2eec00efa883ed80b54d636018cbf3a"
   },
+  "D:\\fitme\\lib\\core\\theme\\app_text_styles.dart": {
+    "mtime": 1779019253.545251,
+    "hash": "974f5747de7b6078c1d31f404e1413ae"
+  },
   "D:\\fitme\\lib\\core\\theme\\app_theme.dart": {
     "mtime": 1779018042.9496744,
     "hash": "bccc77a7ab8c6cb100c3c6b6fdadfe9c"
@@ -92,8 +96,8 @@
     "hash": "4f68cc9316cc5ccc21a5b3b0c711f6f7"
   },
   "D:\\fitme\\lib\\core\\theme\\themes\\fitme_default_theme.dart": {
-    "mtime": 1779018042.979239,
-    "hash": "b213d293bd924badb16dd5d25c989d6a"
+    "mtime": 1779019280.5706575,
+    "hash": "c0962112e77637d754f9e14b5c3fd3a4"
   },
   "D:\\fitme\\lib\\core\\theme\\themes\\fitme_ocean_theme.dart": {
     "mtime": 1779018042.9825492,
@@ -276,8 +280,8 @@
     "hash": "f2963713a4a0dd0bd3b2b72a8329346e"
   },
   "D:\\fitme\\lib\\features\\nutrition\\screens\\home_screen.dart": {
-    "mtime": 1779018043.37504,
-    "hash": "4e20bfab2d43d087774e62cbdfb6ebde"
+    "mtime": 1779019362.3769188,
+    "hash": "1e1e3e4cba6725d517f5a90c2850ab1e"
   },
   "D:\\fitme\\lib\\features\\nutrition\\screens\\macro_detail_screen.dart": {
     "mtime": 1779018043.3880098,
@@ -328,8 +332,8 @@
     "hash": "96b5621c91ba22b033ccba9288cd0680"
   },
   "D:\\fitme\\lib\\features\\nutrition\\widgets\\smart_logger_components.dart": {
-    "mtime": 1779019124.9457886,
-    "hash": "40a15f52316b4aefa1e105797facdf87"
+    "mtime": 1779019670.005061,
+    "hash": "5237c5b70d61045a3d7da1be0b0b13cf"
   },
   "D:\\fitme\\lib\\features\\nutrition\\widgets\\smart_logger_sheet.dart": {
     "mtime": 1779018043.5252366,
@@ -528,8 +532,8 @@
     "hash": "29ab5d1bdd37200b1e1f0d8acbe0969a"
   },
   "D:\\fitme\\MIGRATION_PROGRESS.md": {
-    "mtime": 1779018078.071533,
-    "hash": "411ed900b775bf4c5f3ac1eb1427dc37"
+    "mtime": 1779019428.2439895,
+    "hash": "02512edf5464be452a7491564da6a203"
   },
   "D:\\fitme\\pubspec.yaml": {
     "mtime": 1778662038.609555,

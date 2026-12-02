@@ -1,153 +1,96 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:fitme/core/storage/local_store.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
-import 'package:fitme/features/nutrition/services/local_nutrition_service.dart';
 
+/// Food logs, recents, favorites and custom meals, all stored on-device.
 class NutritionRepository {
-  final _db = FirebaseFirestore.instance;
+  static const _maxRecents = 30;
 
-  String get _uid => FirebaseAuth.instance.currentUser?.uid ?? '';
+  /// Strictly increasing timestamp so foods logged in the same millisecond
+  /// (e.g. "Log All") still sort newest-first.
+  static int _lastStamp = 0;
+  static int _nextStamp() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _lastStamp = now > _lastStamp ? now : _lastStamp + 1;
+    return _lastStamp;
+  }
 
-  // ── Shortcuts ─────────────────────────────
-  CollectionReference get _logs =>
-      _db.collection('users').doc(_uid).collection('logs');
-  CollectionReference get _recents =>
-      _db.collection('users').doc(_uid).collection('recents');
-  CollectionReference get _favorites =>
-      _db.collection('users').doc(_uid).collection('favorites');
-  CollectionReference get _customs =>
-      _db.collection('users').doc(_uid).collection('custom_meals');
+  static String _nameKey(String name) =>
+      name.toLowerCase().trim().replaceAll(' ', '_');
+
+  static List<FoodItem> _foods(List<Map<String, dynamic>> rows) =>
+      rows.map((m) => FoodItem.fromMap(m)).toList();
+
+  static int _byTimestamp(FoodItem a, FoodItem b) =>
+      a.timestamp.compareTo(b.timestamp);
 
   // ─────────────────────────────────────────
   // DAILY LOGS
   // ─────────────────────────────────────────
   Stream<List<FoodItem>> watchLogsForDate(String dateString) {
-    if (_uid.isEmpty) {
-      // Local fallback for guest mode (simple version)
-      return Stream.fromFuture(
-        LocalNutritionService.getLogs(),
-      ).map((logs) => logs.where((l) => l.dateString == dateString).toList());
-    }
-    return _logs
-        .where('dateString', isEqualTo: dateString)
-        .orderBy('timestamp', descending: false)
-        .snapshots()
-        .map(
-          (snap) => snap.docs
-              .map((d) => FoodItem.fromMap(d.data() as Map<String, dynamic>))
-              .toList(),
-        );
+    return LocalStore.watch(StoreKeys.logs).map(
+      (rows) =>
+          _foods(rows).where((l) => l.dateString == dateString).toList()
+            ..sort(_byTimestamp),
+    );
   }
 
   Future<List<FoodItem>> getLogsForDate(String dateString) async {
-    if (_uid.isEmpty) {
-      final logs = await LocalNutritionService.getLogs();
-      return logs.where((l) => l.dateString == dateString).toList();
-    }
-    final snap = await _logs
-        .where('dateString', isEqualTo: dateString)
-        .orderBy('timestamp', descending: false)
-        .get();
-    return snap.docs
-        .map((d) => FoodItem.fromMap(d.data() as Map<String, dynamic>))
-        .toList();
+    final logs = _foods(await LocalStore.all(StoreKeys.logs));
+    return logs.where((l) => l.dateString == dateString).toList()
+      ..sort(_byTimestamp);
   }
 
   Future<void> addLog(FoodItem food) async {
-    if (_uid.isEmpty) {
-      await LocalNutritionService.addLog(food);
-      return;
-    }
-    await _logs.doc(food.id).set(food.toMap());
+    await LocalStore.put(StoreKeys.logs, food.id, food.toMap());
     await _saveToRecents(food);
   }
 
   /// Like [addLog] but skips the recents side-effect.
-  /// Use this for recipe-sourced logs so they go to `logs` (for stats/home)
-  /// without appearing in the Recents tab (they live in Customs instead).
-  Future<void> addLogOnly(FoodItem food) async {
-    if (_uid.isEmpty) {
-      await LocalNutritionService.addLog(food);
-      return;
-    }
-    await _logs.doc(food.id).set(food.toMap());
-  }
+  /// Used for recipe-sourced logs, which live in Customs instead of Recents.
+  Future<void> addLogOnly(FoodItem food) =>
+      LocalStore.put(StoreKeys.logs, food.id, food.toMap());
 
-  Future<void> updateLog(FoodItem food) async {
-    if (_uid.isEmpty) {
-      await LocalNutritionService.addLog(food); // simple overwrite
-      return;
-    }
-    await _logs.doc(food.id).update(food.toMap());
-  }
+  Future<void> updateLog(FoodItem food) =>
+      LocalStore.put(StoreKeys.logs, food.id, food.toMap());
 
-  Future<void> deleteLog(String id) async {
-    if (_uid.isEmpty) {
-      await LocalNutritionService.deleteLog(id);
-      return;
-    }
-    await _logs.doc(id).delete();
-  }
+  Future<void> deleteLog(String id) => LocalStore.delete(StoreKeys.logs, id);
 
-  // Copy yesterday's meals to today
+  /// Copies yesterday's meals to today.
   Future<void> copyYesterdayLogs() async {
-    if (_uid.isEmpty) return; // Not supported for guest
-    final yesterday = DateTime.now().subtract(const Duration(days: 1));
-    final yesterdayStr = FoodItem.dateFor(yesterday);
-    final todayStr = FoodItem.dateFor(DateTime.now());
+    final now = DateTime.now();
+    final yesterdayStr = FoodItem.dateFor(now.subtract(const Duration(days: 1)));
+    final todayStr = FoodItem.dateFor(now);
+    final ts = now.millisecondsSinceEpoch;
 
-    final snap = await _logs.where('dateString', isEqualTo: yesterdayStr).get();
-    final batch = _db.batch();
-
-    for (final doc in snap.docs) {
-      final food = FoodItem.fromMap(doc.data() as Map<String, dynamic>);
-      final newFood = food.copyWith(
-        id: '${food.id}_copy_${DateTime.now().millisecondsSinceEpoch}',
+    final yesterday = await getLogsForDate(yesterdayStr);
+    final copies = <String, Map<String, dynamic>>{};
+    for (final food in yesterday) {
+      final copy = food.copyWith(
+        id: '${food.id}_copy_$ts',
         dateString: todayStr,
-        timestamp: DateTime.now().millisecondsSinceEpoch,
+        timestamp: ts,
       );
-      batch.set(_logs.doc(newFood.id), newFood.toMap());
+      copies[copy.id] = copy.toMap();
     }
-    await batch.commit();
+    await LocalStore.putAll(StoreKeys.logs, copies);
   }
 
-  // Fetch logs for a week (for re-balancer)
-  Future<List<FoodItem>> getLogsForWeek(DateTime monday) async {
-    if (_uid.isEmpty) {
-      final logs = await LocalNutritionService.getLogs();
-      final sunday = monday.add(const Duration(days: 6));
-      return logs.where((l) {
-        final d = DateTime.tryParse(l.dateString);
-        if (d == null) return false;
-        return !d.isBefore(monday) && !d.isAfter(sunday);
-      }).toList();
-    }
-    final sunday = monday.add(const Duration(days: 6));
-    final snap = await _logs
-        .where('dateString', isGreaterThanOrEqualTo: FoodItem.dateFor(monday))
-        .where('dateString', isLessThanOrEqualTo: FoodItem.dateFor(sunday))
-        .get();
-    return snap.docs
-        .map((d) => FoodItem.fromMap(d.data() as Map<String, dynamic>))
-        .toList();
-  }
+  /// Logs from [monday] through the following Sunday (used by the re-balancer).
+  Future<List<FoodItem>> getLogsForWeek(DateTime monday) =>
+      getLogsForRange(monday, monday.add(const Duration(days: 6)));
 
-  /// Batch fetch logs for a date range to avoid N+1 query problems
+  /// Logs whose date falls between [start] and [end], inclusive.
   Future<List<FoodItem>> getLogsForRange(DateTime start, DateTime end) async {
-    if (_uid.isEmpty) {
-      final logs = await LocalNutritionService.getLogs();
-      return logs.where((l) {
-        final d = DateTime.tryParse(l.dateString);
-        if (d == null) return false;
-        return !d.isBefore(start) && !d.isAfter(end);
-      }).toList();
-    }
-    final snap = await _logs
-        .where('dateString', isGreaterThanOrEqualTo: FoodItem.dateFor(start))
-        .where('dateString', isLessThanOrEqualTo: FoodItem.dateFor(end))
-        .get();
-    return snap.docs
-        .map((d) => FoodItem.fromMap(d.data() as Map<String, dynamic>))
+    final startStr = FoodItem.dateFor(start);
+    final endStr = FoodItem.dateFor(end);
+    final logs = _foods(await LocalStore.all(StoreKeys.logs));
+    // dateString is yyyy-MM-dd, so string comparison is date comparison.
+    return logs
+        .where(
+          (l) =>
+              l.dateString.compareTo(startStr) >= 0 &&
+              l.dateString.compareTo(endStr) <= 0,
+        )
         .toList();
   }
 
@@ -155,41 +98,23 @@ class NutritionRepository {
   // RECENTS (last 30, auto-managed)
   // ─────────────────────────────────────────
   Future<List<FoodItem>> getRecents() async {
-    if (_uid.isEmpty) {
-      return LocalNutritionService.getRecents();
-    }
-    final snap = await _recents
-        .orderBy('timestamp', descending: true)
-        .limit(30)
-        .get();
-    return snap.docs
-        .map((d) => FoodItem.fromMap(d.data() as Map<String, dynamic>))
-        .toList();
+    final recents = _foods(await LocalStore.all(StoreKeys.recents))
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    return recents.take(_maxRecents).toList();
   }
 
   Future<void> _saveToRecents(FoodItem food) async {
-    if (_uid.isEmpty) {
-      await LocalNutritionService.saveToRecents(food);
-      return;
-    }
-    // Use name as key so same food doesn't duplicate
-    final key = food.name.toLowerCase().replaceAll(' ', '_');
-    await _recents
-        .doc(key)
-        .set(
-          food
-              .copyWith(timestamp: DateTime.now().millisecondsSinceEpoch)
-              .toMap(),
-        );
+    final stamped = food.copyWith(timestamp: _nextStamp());
+    await LocalStore.put(StoreKeys.recents, _nameKey(food.name), stamped.toMap());
 
-    // Trim to 30 items
-    final snap = await _recents.orderBy('timestamp', descending: true).get();
-    if (snap.docs.length > 30) {
-      final batch = _db.batch();
-      for (final doc in snap.docs.skip(30)) {
-        batch.delete(doc.reference);
-      }
-      await batch.commit();
+    final all = _foods(await LocalStore.all(StoreKeys.recents))
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    if (all.length > _maxRecents) {
+      final keep = all.take(_maxRecents).map((f) => _nameKey(f.name)).toSet();
+      await LocalStore.deleteWhere(
+        StoreKeys.recents,
+        (m) => !keep.contains(_nameKey(m['name'] as String? ?? '')),
+      );
     }
   }
 
@@ -197,79 +122,40 @@ class NutritionRepository {
   // FAVORITES
   // ─────────────────────────────────────────
   Stream<List<FoodItem>> watchFavorites() {
-    if (_uid.isEmpty) {
-      return Stream.fromFuture(LocalNutritionService.getFavorites());
-    }
-    return _favorites
-        .orderBy('timestamp', descending: true)
-        .snapshots()
-        .map(
-          (snap) => snap.docs
-              .map((d) => FoodItem.fromMap(d.data() as Map<String, dynamic>))
-              .toList(),
-        );
+    return LocalStore.watch(StoreKeys.favorites).map(
+      (rows) =>
+          _foods(rows)..sort((a, b) => b.timestamp.compareTo(a.timestamp)),
+    );
   }
 
-  Future<void> addFavorite(FoodItem food) async {
-    if (_uid.isEmpty) {
-      await LocalNutritionService.toggleFavorite(food);
-      return;
-    }
-    final key = food.name.toLowerCase().replaceAll(' ', '_');
-    await _favorites.doc(key).set(food.copyWith(isFavorite: true).toMap());
-  }
+  Future<void> addFavorite(FoodItem food) => LocalStore.put(
+    StoreKeys.favorites,
+    _nameKey(food.name),
+    food.copyWith(isFavorite: true).toMap(),
+  );
 
-  Future<void> removeFavorite(String foodName) async {
-    if (_uid.isEmpty) {
-      // In guest mode, we pass a dummy FoodItem with the name to toggle it off
-      await LocalNutritionService.toggleFavorite(
-        FoodItem(
-          id: 'dummy',
-          name: foodName,
-          calories: 0,
-          protein: 0,
-          carbs: 0,
-          fats: 0,
-        ),
-      );
-      return;
-    }
-    final key = foodName.toLowerCase().replaceAll(' ', '_');
-    await _favorites.doc(key).delete();
-  }
+  Future<void> removeFavorite(String foodName) =>
+      LocalStore.delete(StoreKeys.favorites, _nameKey(foodName));
 
   // ─────────────────────────────────────────
   // CUSTOM MEALS
   // ─────────────────────────────────────────
   Stream<List<FoodItem>> watchCustomMeals() {
-    if (_uid.isEmpty) {
-      return Stream.fromFuture(LocalNutritionService.getCustomMeals());
-    }
-    return _customs
-        .orderBy('timestamp', descending: true)
-        .snapshots()
-        .map(
-          (snap) => snap.docs
-              .map((d) => FoodItem.fromMap(d.data() as Map<String, dynamic>))
-              .toList(),
-        );
+    return LocalStore.watch(StoreKeys.customMeals).map(
+      (rows) =>
+          _foods(rows)..sort((a, b) => b.timestamp.compareTo(a.timestamp)),
+    );
   }
 
-  Future<void> saveCustomMeal(FoodItem food) async {
-    if (_uid.isEmpty) {
-      await LocalNutritionService.saveCustomMeal(food);
-      return;
-    }
-    final key = food.name.toLowerCase().replaceAll(' ', '_');
-    await _customs.doc(key).set(food.toMap());
-  }
+  Future<void> saveCustomMeal(FoodItem food) =>
+      LocalStore.put(StoreKeys.customMeals, _nameKey(food.name), food.toMap());
 
   Future<void> deleteCustomMeal(String foodName) async {
-    if (_uid.isEmpty) {
-      await LocalNutritionService.deleteCustomMeal(foodName);
-      return;
-    }
-    final key = foodName.toLowerCase().replaceAll(' ', '_');
-    await _customs.doc(key).delete();
+    final key = _nameKey(foodName);
+    // Custom meals made in the form are keyed by id, recipes by name.
+    await LocalStore.deleteWhere(
+      StoreKeys.customMeals,
+      (m) => _nameKey(m['name'] as String? ?? '') == key,
+    );
   }
 }

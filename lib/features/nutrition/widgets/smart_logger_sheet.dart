@@ -7,38 +7,71 @@ import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import 'package:fitme/core/theme/app_theme.dart';
+import 'package:fitme/core/widgets/grouped.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
 import 'package:fitme/features/nutrition/providers/nutrition_provider.dart';
-import 'package:fitme/features/auth/providers/auth_provider.dart';
-import 'package:fitme/features/auth/screens/login_screen.dart';
+import 'package:fitme/core/ai/ai_key_screen.dart';
+import 'package:fitme/core/ai/ai_key_service.dart';
 import 'package:fitme/features/nutrition/services/food_search_service.dart';
 import 'package:fitme/features/nutrition/services/food_knowledge_resolver.dart';
 import 'package:fitme/features/nutrition/services/gemini_service.dart';
-import 'package:fitme/features/insights/services/ai_usage_service.dart';
 import 'package:fitme/features/nutrition/models/custom_meal_ingredient.dart';
 import 'package:fitme/features/nutrition/services/custom_meal_service.dart';
 import 'package:fitme/features/nutrition/screens/quantity_selection_screen.dart';
 import 'package:fitme/features/nutrition/widgets/custom_meal_form.dart';
 import 'package:fitme/features/nutrition/widgets/barcode_scanner_screen.dart';
 import 'package:fitme/features/nutrition/widgets/smart_logger_components.dart';
+import 'package:fitme/core/models/workout.dart';
+import 'package:fitme/features/workout/providers/workout_log_provider.dart';
+import 'package:fitme/features/workout/services/workout_text_parser.dart';
 
-class SmartLoggerSheet extends ConsumerStatefulWidget {
-  const SmartLoggerSheet({super.key});
+// ── Named constants ────────────────────────────────────────────────────────────
 
-  static void show(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const SmartLoggerSheet(),
+/// Maximum number of candidates in the swipeable card stack.
+const int kStackMaxCards = 3;
+
+/// Minimum confidence score for a candidate to enter the stack.
+const double kStackMinConfidence = 0.55;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SMART LOGGER SCREEN  (was: SmartLoggerSheet)
+// Opened as a full-screen push route from both entry points:
+//   1. Home page chatbox → SmartLoggerScreen.show()
+//   2. Nav tab Smart Logger button → SmartLoggerScreen.show()
+// ─────────────────────────────────────────────────────────────────────────────
+
+class SmartLoggerScreen extends ConsumerStatefulWidget {
+  /// When true the chat fills the Chat tab: no back button.
+  final bool embedded;
+
+  /// A photo to identify as soon as the chat opens (from the Scan page).
+  final String? initialImagePath;
+
+  const SmartLoggerScreen({
+    super.key,
+    this.embedded = false,
+    this.initialImagePath,
+  });
+
+  /// Push Smart Logger as a full-screen route from [context].
+  static Future<void> show(BuildContext context) {
+    return Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SmartLoggerScreen()),
     );
   }
 
+  /// Back-compat alias kept so any other code still calling .show() compiles.
+  static Future<void> showSheet(BuildContext context) => show(context);
+
   @override
-  ConsumerState<SmartLoggerSheet> createState() => _SmartLoggerSheetState();
+  ConsumerState<SmartLoggerScreen> createState() => _SmartLoggerScreenState();
 }
 
-class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
+// ── Keep the old class name as an alias so nothing else breaks ────────────────
+typedef SmartLoggerSheet = SmartLoggerScreen;
+
+class _SmartLoggerScreenState extends ConsumerState<SmartLoggerScreen> {
   final TextEditingController _inputController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
@@ -49,7 +82,6 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
   bool _isLogging = false;
   bool _isListening = false;
   bool _isResolving = false;
-  bool _isGuest = false;
 
   String? _activeStreamId;
   Timer? _saveDebounce;
@@ -61,16 +93,21 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
   bool _hasSearched = false;
   Timer? _searchDebounce;
 
+  // ── Stacked candidate cards ───────────────────────────────────────────────
+  /// Ordered queue of pending AI candidates for the swipeable stack.
+  /// Separate from [_messages] — these are NOT yet in the chat history.
+  final List<ChatMessage> _cardStack = [];
+
   @override
   void initState() {
     super.initState();
     _loadHistory();
-    _checkGuestStatus();
-  }
-
-  void _checkGuestStatus() {
-    final isGuest = ref.read(isGuestProvider);
-    setState(() => _isGuest = isGuest);
+    final initialImage = widget.initialImagePath;
+    if (initialImage != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _identifyImage(initialImage);
+      });
+    }
   }
 
   Future<void> _loadHistory() async {
@@ -120,22 +157,14 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
     }
   }
 
-  int get _maxLimit {
-    final isGuest = ref.read(isGuestProvider);
-    return isGuest ? kGuestMonthlyLimit : kAuthDailyLimit;
-  }
-
-  int get _remainingUses {
-    return ref.watch(remainingAiUsesProvider).value ?? _maxLimit;
-  }
-
-  bool get _limitReached => _remainingUses <= 0;
+  /// AI features need the user's own key; local parsing works without it.
+  bool get _noAiKey => !ref.read(hasAiKeyProvider);
 
   // ── CORE LOGIC ─────────────────────────────────────────────────────────────
 
   void _sendMessage() async {
     final text = _inputController.text.trim();
-    if (text.isEmpty || _isSending || _limitReached) return;
+    if (text.isEmpty || _isSending) return;
 
     HapticFeedback.lightImpact();
     _inputController.clear();
@@ -151,10 +180,13 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
 
     try {
       final lowerText = text.toLowerCase();
-      if (lowerText.startsWith('/custommeal')) {
+      final workout = WorkoutTextParser.parse(text);
+      if (workout != null) {
+        await _logWorkoutFromChat(workout);
+      } else if (lowerText.startsWith('/custommeal')) {
         await _handleCustomMealCommand(text, streamId);
       } else if (lowerText.startsWith('/aionly')) {
-        if (_isGuest) {
+        if (_noAiKey) {
           _showAiLockCard(
             hint: text
                 .replaceFirst(RegExp(r'/aionly\s*', caseSensitive: false), '')
@@ -288,9 +320,7 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
     if (!mounted || _activeStreamId != streamId) return;
 
     if (foods.isNotEmpty) {
-      await ref.read(foodActionsProvider).incrementSmartLoggerCount();
-      final msgs = foods.map((f) => ChatMessage.foodCard(f)).toList();
-      await _appendMessagesStaggered(msgs, streamId);
+      _addToStackOrChat(foods, streamId);
     } else {
       setState(
         () => _messages.add(
@@ -310,7 +340,7 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
       customs: customs,
       commonFoods: common,
       recents: recents,
-      allowAi: !_isGuest,
+      allowAi: !_noAiKey,
     );
 
     if (!mounted || _activeStreamId != streamId) return;
@@ -330,7 +360,7 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
     }
 
     if (anyAiNeeded) {
-      if (_isGuest) {
+      if (_noAiKey) {
         _showAiLockCard(
           hint: parsed.segments
               .where((s) => !s.isResolved)
@@ -345,16 +375,14 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
         if (!mounted || _activeStreamId != streamId) return;
 
         if (aiFoods.isNotEmpty) {
-          await ref.read(foodActionsProvider).incrementSmartLoggerCount();
-          final aiMsgs = aiFoods
+          final newFoods = aiFoods
               .where(
                 (f) => !_messages.any(
                   (m) => m.food?.name.toLowerCase() == f.name.toLowerCase(),
                 ),
               )
-              .map((f) => ChatMessage.foodCard(f))
               .toList();
-          await _appendMessagesStaggered(aiMsgs, streamId);
+          _addToStackOrChat(newFoods, streamId);
         } else if (_messages.isEmpty || _messages.last.type == MsgType.user) {
           setState(
             () => _messages.add(
@@ -367,6 +395,94 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
       }
     }
   }
+
+  // ── Stack management ──────────────────────────────────────────────────────
+
+  /// Routes AI candidates to either the swipeable stack (≥2 items) or directly
+  /// into the chat list (single resolved item).
+  void _addToStackOrChat(List<FoodItem> foods, String streamId) {
+    if (!mounted) return;
+
+    if (foods.length >= 2) {
+      // Add to stack (capped at kStackMaxCards, FIFO)
+      setState(() {
+        for (final f in foods) {
+          final msg = ChatMessage.foodCard(f);
+          if (_cardStack.length >= kStackMaxCards) {
+            _cardStack.removeAt(0); // remove oldest
+          }
+          _cardStack.add(msg);
+        }
+      });
+    } else if (foods.length == 1) {
+      // Single result → go directly to chat list
+      final msgs = foods.map((f) => ChatMessage.foodCard(f)).toList();
+      _appendMessagesStaggered(msgs, streamId);
+    }
+  }
+
+  /// Called when user taps a stack card — opens quantity screen.
+  /// On return (logged), clears the entire stack.
+  void _onStackCardTapped(ChatMessage msg) {
+    if (msg.food == null) return;
+    HapticFeedback.lightImpact();
+
+    // Record selection for confidence boost
+    FoodKnowledgeResolver.recordSelection(msg.food!);
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => QuantitySelectionScreen(baseFood: msg.food!),
+      ),
+    ).then((wasLogged) {
+      if (!mounted) return;
+      if (wasLogged == true) {
+        // Clear entire stack — user made their choice
+        setState(() => _cardStack.clear());
+        _triggerDebouncedSave();
+        _checkPop();
+      }
+    });
+  }
+
+  /// Called when user swipes a card away ("not now") — re-queues it after 2.
+  void _onStackCardSwiped(ChatMessage msg) {
+    if (!mounted) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _cardStack.remove(msg);
+      // Re-add at the back so it comes around again
+      _cardStack.add(msg);
+    });
+  }
+
+  /// Called when user presses Deny on a stack card — removes permanently.
+  void _onStackCardDenied(ChatMessage msg) {
+    if (!mounted) return;
+    HapticFeedback.lightImpact();
+    setState(() => _cardStack.remove(msg));
+  }
+
+  /// Called when user presses Log or Edit on a stack card — same as tap.
+  void _onStackCardLog(ChatMessage msg) => _onStackCardTapped(msg);
+
+  void _onStackCardFav(ChatMessage msg) async {
+    if (msg.food == null) return;
+    HapticFeedback.lightImpact();
+    await ref.read(foodActionsProvider).toggleFavorite(msg.food!);
+    final favs = ref.read(favoritesProvider).value ?? [];
+    final isFav = favs.any(
+      (f) => f.name.toLowerCase() == msg.food!.name.toLowerCase(),
+    );
+    _showSnackbar(
+      isFav
+          ? '${msg.food!.name} removed from favourites'
+          : '${msg.food!.name} saved to favourites',
+    );
+  }
+
+  // ── Search ────────────────────────────────────────────────────────────────
 
   void _onSearchChanged(String val) async {
     _searchDebounce?.cancel();
@@ -413,6 +529,9 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
       _hasSearched = false;
       _isSearching = false;
     });
+    // Record selection for confidence boost
+    FoodKnowledgeResolver.recordSelection(food);
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -442,8 +561,9 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
   }) async {
     // If called internally from Log All, we bypass the main _isLogging guard
     if ((_isLogging && !fromLogAll) ||
-        _currentlyLoggingIds.contains(originalId))
+        _currentlyLoggingIds.contains(originalId)) {
       return;
+    }
 
     if (!fromLogAll) setState(() => _isLogging = true);
     _currentlyLoggingIds.add(originalId);
@@ -479,7 +599,7 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
             notes: '',
           );
           await CustomMealService.create(draft);
-          if (!fromLogAll) _showSnackbar('Meal "$finalName" Logged & Saved! ✓');
+          if (!fromLogAll) _showSnackbar('Meal "$finalName" logged & saved');
 
           if (mounted) {
             setState(() {
@@ -528,8 +648,9 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
       ).then((wasSaved) {
         if (!mounted || wasSaved != true) return;
         setState(() {
-          if (msgIndex != -1)
+          if (msgIndex != -1) {
             _messages[msgIndex] = _messages[msgIndex].copyAccepted(true);
+          }
         });
         _triggerDebouncedSave();
         _checkPop();
@@ -546,8 +667,9 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
     ).then((wasLogged) {
       if (!mounted || wasLogged != true) return;
       setState(() {
-        if (msgIndex != -1)
+        if (msgIndex != -1) {
           _messages[msgIndex] = _messages[msgIndex].copyAccepted(true);
+        }
       });
       _triggerDebouncedSave();
       _checkPop();
@@ -564,7 +686,7 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
     _showSnackbar(
       isFav
           ? '${food.name} removed from favourites'
-          : '${food.name} saved to favourites ★',
+          : '${food.name} saved to favourites',
     );
     _triggerDebouncedSave();
   }
@@ -584,7 +706,7 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
   }
 
   void _toggleListening() async {
-    if (_limitReached || _isSending) return;
+    if (_isSending) return;
 
     if (!_isListening) {
       bool available = await _speech.initialize();
@@ -611,10 +733,10 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
   }
 
   void _pickImage() async {
-    if (_isResolving || _limitReached) return;
+    if (_isResolving) return;
     HapticFeedback.lightImpact();
 
-    if (_isGuest) {
+    if (_noAiKey) {
       _showAiLockCard(hint: 'Identify food from photo');
       return;
     }
@@ -622,37 +744,53 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
     final ImagePicker picker = ImagePicker();
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: AppTheme.surface,
+      backgroundColor: AppTheme.background,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xxl)),
       ),
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(
-                Icons.camera_alt_rounded,
-                color: Colors.white,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: Space.s16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: Space.s8),
+              Container(
+                width: 36,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: AppTheme.textDisabled,
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                ),
               ),
-              title: const Text(
-                'Take Photo',
-                style: TextStyle(color: Colors.white),
+              const SizedBox(height: Space.s16),
+              InsetGroup(
+                separatorIndent: Space.s16 + 22 + Space.s12,
+                children: [
+                  GroupRow(
+                    leading: Icon(
+                      Icons.photo_camera_outlined,
+                      color: AppTheme.textPrimary,
+                      size: 22,
+                    ),
+                    title: 'Take Photo',
+                    onTap: () =>
+                        Navigator.pop(sheetContext, ImageSource.camera),
+                  ),
+                  GroupRow(
+                    leading: Icon(
+                      Icons.photo_library_outlined,
+                      color: AppTheme.textPrimary,
+                      size: 22,
+                    ),
+                    title: 'Choose from Gallery',
+                    onTap: () =>
+                        Navigator.pop(sheetContext, ImageSource.gallery),
+                  ),
+                ],
               ),
-              onTap: () => Navigator.pop(context, ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(
-                Icons.photo_library_rounded,
-                color: Colors.white,
-              ),
-              title: const Text(
-                'Choose from Gallery',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () => Navigator.pop(context, ImageSource.gallery),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -663,45 +801,73 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
       source: source,
       imageQuality: 85,
     );
-    if (image != null) {
-      final streamId = DateTime.now().millisecondsSinceEpoch.toString();
-      _activeStreamId = streamId;
+    if (image != null) await _identifyImage(image.path);
+  }
 
-      setState(() {
-        _isResolving = true;
-        _messages.add(ChatMessage.user('📷 Photo submitted'));
-      });
-      _scrollToBottom();
+  /// Logs a workout described in chat and confirms it.
+  Future<void> _logWorkoutFromChat(ParsedWorkout w) async {
+    final logged = await ref.read(workoutLogProvider).quickLog(
+      kind: w.kind,
+      intensity: w.intensity,
+      minutes: w.minutes,
+      muscles: w.muscles,
+      name: w.name,
+    );
+    if (!mounted) return;
+    setState(() {
+      _messages.add(
+        ChatMessage.info(
+          'Logged ${logged.name}: ${w.intensity.label.toLowerCase()} · '
+          '${w.minutes} min · ≈${logged.caloriesBurned} kcal (estimate). '
+          'Edit it on the workout page.',
+        ),
+      );
+    });
+    _scrollToBottom();
+  }
 
-      try {
-        final foods = await GeminiService.parseFoodFromImage(File(image.path));
-        if (!mounted || _activeStreamId != streamId) return;
-
-        if (foods.isNotEmpty) {
-          await ref.read(foodActionsProvider).incrementSmartLoggerCount();
-          final msgs = foods.map((f) => ChatMessage.foodCard(f)).toList();
-          await _appendMessagesStaggered(msgs, streamId);
-        } else {
-          setState(
-            () => _messages.add(
-              ChatMessage.error('Could not identify food from photo.'),
-            ),
-          );
-        }
-      } finally {
-        if (mounted && _activeStreamId == streamId) {
-          setState(() => _isResolving = false);
-        }
-      }
-      _triggerDebouncedSave();
+  /// Sends a photo to Gemini and shows the identified foods as cards.
+  Future<void> _identifyImage(String path) async {
+    if (_noAiKey) {
+      _showAiLockCard(hint: 'Identify food from photo');
+      return;
     }
+    final streamId = DateTime.now().millisecondsSinceEpoch.toString();
+    _activeStreamId = streamId;
+
+    setState(() {
+      _isResolving = true;
+      _messages.add(ChatMessage.user('Photo submitted'));
+    });
+    _scrollToBottom();
+
+    try {
+      final foods = await GeminiService.parseFoodFromImage(File(path));
+      if (!mounted || _activeStreamId != streamId) return;
+
+      if (foods.isNotEmpty) {
+        _addToStackOrChat(foods, streamId);
+      } else {
+        setState(
+          () => _messages.add(
+            ChatMessage.error('Could not identify food from photo.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted && _activeStreamId == streamId) {
+        setState(() => _isResolving = false);
+      }
+    }
+    _triggerDebouncedSave();
   }
 
   void _checkPop() {
     final pendingCount = _messages
         .where((m) => m.type == MsgType.foodCard && m.accepted == null)
         .length;
-    if (pendingCount == 0 && mounted) {
+    // Embedded in the Chat tab there's no route of our own to pop.
+    if (pendingCount == 0 && _cardStack.isEmpty && mounted && !widget.embedded) {
       Navigator.pop(context);
     }
   }
@@ -720,7 +886,6 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
       for (final msg in pending) {
         if (!mounted) break;
         if (msg.food != null && !_currentlyLoggingIds.contains(msg.food!.id)) {
-          // Send to standard _acceptFood internally bypassing the _isLogging check
           await _acceptFood(
             msg.food!,
             originalId: msg.food!.id,
@@ -731,8 +896,8 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
     } finally {
       if (mounted) {
         setState(() => _isLogging = false);
-        _showSnackbar('All items logged! ✓');
-        Navigator.pop(context);
+        _showSnackbar('All items logged');
+        if (!widget.embedded) Navigator.pop(context);
       }
     }
     _triggerDebouncedSave();
@@ -754,9 +919,8 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: error
-            ? Colors.redAccent.withValues(alpha: 0.9)
-            : AppTheme.accent.withValues(alpha: 0.9),
+        // Neutral theme snackbar; red only for failures.
+        backgroundColor: error ? AppTheme.error : null,
         duration: const Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
       ),
@@ -765,96 +929,53 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final height = MediaQuery.of(context).size.height * 0.92;
+    ref.watch(hasAiKeyProvider); // rebuild when the AI key is added or removed
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-
     final isSearchActive = _searchController.text.isNotEmpty;
     final favs = ref.watch(favoritesProvider).value ?? [];
 
-    return Container(
-      height: height,
-      decoration: BoxDecoration(
-        color: AppTheme.background,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      resizeToAvoidBottomInset: true,
+      // The Chat tab already has a Search/Chat header.
+      appBar: widget.embedded
+          ? null
+          : AppBar(title: const Text('Smart Logger')),
+      body: Column(
         children: [
-          const SizedBox(height: 12),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 12),
 
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Row(
-                  children: [
-                    Text('🪄', style: TextStyle(fontSize: 18)),
-                    SizedBox(width: 8),
-                    Text(
-                      'Smart Logger',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ],
-                ),
-                UsageChip(
-                  used: _maxLimit - _remainingUses,
-                  limitReached: _limitReached,
-                  isGuest: _isGuest,
-                ),
-              ],
+          // ── TOP SEARCH BAR WITH BARCODE ──────────────────────────────────
+          if (!widget.embedded)
+            Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.page,
+              Space.s4,
+              Space.page,
+              0,
             ),
-          ),
-
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(
-              'Normal food logging is unlimited. Credits are only used when AI helps identify meals, photos, or complex foods.',
-              style: TextStyle(color: AppTheme.textSecondary, fontSize: 11),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // ── TOP SEARCH BAR WITH BARCODE ───────────────────────────────
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
               controller: _searchController,
               onChanged: _onSearchChanged,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
+              style: AppTheme.text.body,
               decoration: InputDecoration(
                 hintText: 'Search food…',
-                hintStyle: TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 13,
+                hintStyle: AppTheme.text.body.copyWith(
+                  color: AppTheme.textDisabled,
                 ),
                 prefixIcon: _isSearching
                     ? Padding(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(Space.s12),
                         child: SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: AppTheme.accent,
+                            color: AppTheme.textSecondary,
                           ),
                         ),
                       )
                     : Icon(
-                        Icons.search_rounded,
+                        Icons.search_outlined,
                         color: AppTheme.textSecondary,
                         size: 20,
                       ),
@@ -864,7 +985,7 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
                     if (isSearchActive)
                       IconButton(
                         icon: Icon(
-                          Icons.close_rounded,
+                          Icons.cancel_outlined,
                           color: AppTheme.textSecondary,
                           size: 18,
                         ),
@@ -879,7 +1000,7 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
                       ),
                     IconButton(
                       icon: Icon(
-                        Icons.qr_code_scanner_rounded,
+                        Icons.qr_code_scanner_outlined,
                         color: AppTheme.textSecondary,
                         size: 20,
                       ),
@@ -891,24 +1012,28 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
                 filled: true,
                 fillColor: AppTheme.surface,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(Radii.md),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(Radii.md),
                   borderSide: BorderSide.none,
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(Radii.md),
                   borderSide: BorderSide(color: AppTheme.accent, width: 1.5),
                 ),
                 contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+                  horizontal: Space.s16,
+                  vertical: Space.s12,
                 ),
               ),
             ),
           ),
 
-          const SizedBox(height: 4),
-          Divider(color: AppTheme.surface, height: 16),
+          const SizedBox(height: Space.s8),
 
+          // ── MAIN CONTENT AREA ────────────────────────────────────────────
           Expanded(
             child: Consumer(
               builder: (context, ref, child) {
@@ -926,6 +1051,20 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
                         hasSearched: _hasSearched,
                         onTap: _onSearchFoodTapped,
                       )
+                    else if (_cardStack.isNotEmpty)
+                      // ── Stacked card deck ─────────────────────────────
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(Space.page, Space.s8, Space.page, Space.s8),
+                        child: FoodCardStack(
+                          queue: _cardStack,
+                          favorites: favs,
+                          onCardTapped: _onStackCardTapped,
+                          onSwipeDismiss: _onStackCardSwiped,
+                          onDeny: _onStackCardDenied,
+                          onFav: _onStackCardFav,
+                          onLog: _onStackCardLog,
+                        ),
+                      )
                     else if (_messages.isEmpty)
                       const EmptyChat()
                     else
@@ -933,36 +1072,44 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
                         controller: _scrollController,
                         physics: const BouncingScrollPhysics(),
                         padding: EdgeInsets.fromLTRB(
-                          16,
-                          8,
-                          16,
-                          pendingCount >= 2 ? 68 : 8,
+                          Space.page,
+                          Space.s8,
+                          Space.page,
+                          // Room for the floating Log All button.
+                          pendingCount >= 2
+                              ? _logAllHeight + Space.s16 + Space.s8
+                              : Space.s8,
                         ),
                         itemCount: _messages.length + (_isResolving ? 1 : 0),
                         itemBuilder: (_, i) {
-                          if (i == _messages.length)
+                          if (i == _messages.length) {
                             return const RepaintBoundary(
                               child: TypingIndicator(),
                             );
+                          }
 
                           final msg = _messages[i];
-                          if (msg.type == MsgType.user)
+                          if (msg.type == MsgType.user) {
                             return RepaintBoundary(
                               child: UserBubble(text: msg.text!),
                             );
-                          if (msg.type == MsgType.error)
+                          }
+                          if (msg.type == MsgType.info) {
+                            return InfoBubble(text: msg.text ?? '');
+                          }
+
+                          if (msg.type == MsgType.error) {
                             return ErrorBubble(text: msg.text!);
+                          }
 
                           if (msg.type == MsgType.aiLock) {
                             return RepaintBoundary(
                               child: AiLockCard(
                                 hint: msg.text,
-                                onSignIn: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const LoginScreen(),
-                                  ),
-                                ),
+                                onSignIn: () async {
+                                  await AiKeyScreen.open(context);
+                                  if (mounted) setState(() {});
+                                },
                               ),
                             );
                           }
@@ -992,25 +1139,16 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
                         },
                       ),
 
-                    if (!isSearchActive && pendingCount >= 2)
+                    if (!isSearchActive && _cardStack.isEmpty && pendingCount >= 2)
                       Positioned(
-                        bottom: 8,
-                        left: 40,
-                        right: 40,
+                        bottom: Space.s8,
+                        left: Space.page,
+                        right: Space.page,
                         child: RepaintBoundary(
-                          child: ElevatedButton.icon(
+                          child: PrimaryButton(
                             onPressed: _logAll,
-                            icon: const Icon(Icons.done_all_rounded, size: 18),
-                            label: Text('Log All ($pendingCount items)'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.accent,
-                              foregroundColor: AppTheme.background,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              elevation: 4,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                            ),
+                            icon: Icons.done_all_rounded,
+                            label: 'Log All ($pendingCount items)',
                           ),
                         ),
                       ),
@@ -1020,41 +1158,24 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
             ),
           ),
 
-          // ── BOTTOM NLP TEXT FIELD ───────────────────────────────────────
+          // ── BOTTOM NLP TEXT FIELD ────────────────────────────────────────
           Container(
             padding: EdgeInsets.fromLTRB(
-              16,
-              8,
-              16,
-              bottomInset > 0 ? bottomInset : 24,
+              Space.page,
+              Space.s8,
+              Space.page,
+              bottomInset > 0 ? bottomInset + Space.s8 : Space.s24,
             ),
-            decoration: BoxDecoration(
-              color: AppTheme.background,
-              border: Border(
-                top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.4),
-                  blurRadius: 12,
-                  offset: const Offset(0, -4),
-                ),
-              ],
-            ),
+            color: AppTheme.background,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (_limitReached)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                    child: LimitBanner(isGuest: _isGuest),
-                  ),
                 if (!isSearchActive)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.only(bottom: Space.s8),
                     child: RepaintBoundary(
                       child: CommandButtonRow(
-                        isGuest: _isGuest,
+                        aiLocked: _noAiKey,
                         onCustomMeal: () {
                           _inputController.text = '/custommeal "" ';
                           _inputController.selection =
@@ -1063,7 +1184,7 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
                               );
                         },
                         onAiOnly: () {
-                          if (_isGuest) {
+                          if (_noAiKey) {
                             _showAiLockCard(hint: 'AI Search');
                             return;
                           }
@@ -1076,79 +1197,91 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
                       ),
                     ),
                   ),
-                _limitReached
-                    ? RepaintBoundary(child: LimitBanner(isGuest: _isGuest))
-                    : Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _inputController,
-                              onSubmitted: (_) => _sendMessage(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                              ),
-                              textCapitalization: TextCapitalization.sentences,
-                              maxLines: 3,
-                              minLines: 1,
-                              decoration: InputDecoration(
-                                hintText: _isListening
-                                    ? '🎤 Listening…'
-                                    : '"oats banana" or /custommeal',
-                                hintStyle: TextStyle(
-                                  color: _isListening
-                                      ? AppTheme.accent
-                                      : AppTheme.textSecondary,
-                                  fontSize: 13,
-                                ),
-                                filled: true,
-                                fillColor: AppTheme.surface,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide.none,
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide(
-                                    color: AppTheme.accent,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
-                                ),
-                                suffixIcon: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: Icon(
-                                        Icons.camera_alt_outlined,
-                                        color: AppTheme.textSecondary,
-                                      ),
-                                      onPressed: _pickImage,
-                                      tooltip: 'Log from photo',
-                                    ),
-                                    IconButton(
-                                      icon: Icon(
-                                        _isListening
-                                            ? Icons.mic_rounded
-                                            : Icons.mic_none_rounded,
-                                        color: _isListening
-                                            ? AppTheme.accent
-                                            : AppTheme.textSecondary,
-                                      ),
-                                      onPressed: _toggleListening,
-                                    ),
-                                  ],
-                                ),
-                              ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _inputController,
+                        onSubmitted: (_) => _sendMessage(),
+                        style: AppTheme.text.body,
+                        textCapitalization: TextCapitalization.sentences,
+                        maxLines: 3,
+                        minLines: 1,
+                        decoration: InputDecoration(
+                          hintText: _isListening
+                              ? 'Listening…'
+                              : '"2 eggs, toast" or "heavy push 60 min"',
+                          hintStyle: AppTheme.text.bodySecondary.copyWith(
+                            color: _isListening
+                                ? AppTheme.textSecondary
+                                : AppTheme.textDisabled,
+                          ),
+                          filled: true,
+                          fillColor: AppTheme.surface,
+                          isDense: true,
+                          // Capsule: radius is at least half the field height.
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(Radii.xxl),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(Radii.xxl),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(Radii.xxl),
+                            borderSide: BorderSide(
+                              color: AppTheme.accent,
+                              width: 1.5,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          _buildSendButton(),
-                        ],
+                          contentPadding: const EdgeInsets.fromLTRB(
+                            Space.s16,
+                            Space.s12,
+                            Space.s4,
+                            Space.s12,
+                          ),
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(
+                                  Icons.photo_camera_outlined,
+                                  color: AppTheme.textSecondary,
+                                  size: 22,
+                                ),
+                                onPressed: _pickImage,
+                                tooltip: 'Log from photo',
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  // Filled while recording (selected state).
+                                  _isListening
+                                      ? Icons.mic
+                                      : Icons.mic_none_outlined,
+                                  color: _isListening
+                                      ? AppTheme.textPrimary
+                                      : AppTheme.textSecondary,
+                                  size: 22,
+                                ),
+                                onPressed: _toggleListening,
+                                tooltip: _isListening
+                                    ? 'Stop and send'
+                                    : 'Dictate',
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              const SizedBox(width: Space.s4),
+                            ],
+                          ),
+                        ),
                       ),
+                    ),
+                    const SizedBox(width: Space.s8),
+                    _buildSendButton(),
+                  ],
+                ),
               ],
             ),
           ),
@@ -1157,23 +1290,36 @@ class _SmartLoggerSheetState extends ConsumerState<SmartLoggerSheet> {
     );
   }
 
+  static const double _logAllHeight = 50;
+
+  /// Circular send button: orange only when there's something to send.
   Widget _buildSendButton() {
-    final canSend = _inputController.text.trim().isNotEmpty;
-    return GestureDetector(
-      onTap: canSend ? _sendMessage : null,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: canSend ? AppTheme.accent : AppTheme.surface,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.send_rounded,
-          color: canSend ? AppTheme.background : AppTheme.textSecondary,
-          size: 20,
-        ),
-      ),
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _inputController,
+      builder: (context, value, _) {
+        final canSend = value.text.trim().isNotEmpty;
+        return Semantics(
+          button: true,
+          label: 'Send',
+          child: GestureDetector(
+            onTap: canSend ? _sendMessage : null,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: Space.s48,
+              height: Space.s48,
+              decoration: BoxDecoration(
+                color: canSend ? AppTheme.accent : AppTheme.surface,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.arrow_upward_rounded,
+                color: canSend ? AppTheme.onAccent : AppTheme.textDisabled,
+                size: 22,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 

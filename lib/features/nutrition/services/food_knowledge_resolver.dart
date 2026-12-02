@@ -3,10 +3,18 @@ import 'dart:convert';
 import 'dart:developer' as dev;
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:fitme/core/ai/ai_key_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
 import 'package:fitme/features/nutrition/models/parsed_meal.dart';
 import 'package:fitme/features/nutrition/services/gemini_service.dart';
+
+// ── Selection confidence boost constants ───────────────────────────────────
+/// Points added to a food's ranking score per past selection by the user.
+/// Capped at [kSelectionBoostCap] total to prevent runaway dominance.
+const double kSelectionBoostPerPick = 0.05;
+const double kSelectionBoostCap = 0.25;
+const String _kSelectionCountKeyPrefix = 'food_selection_count_';
 
 // ── Alias / synonym map ────────────────────────────────────────────────────
 const Map<String, List<String>> _aliases = {
@@ -169,10 +177,57 @@ class _RemoteResult {
 // Single entry point for ALL food resolution in the app.
 // ═══════════════════════════════════════════════════════════════════════════
 class FoodKnowledgeResolver {
-  static String get _usdaKey => dotenv.env['USDA_API_KEY'] ?? '';
-
   // ── Local food database (loaded once) ────────────────────────────────────
   static List<FoodItem>? _cachedCommonFoods;
+
+  // ── In-memory selection count cache (populated on first access) ───────────
+  static Map<String, int>? _selectionCounts;
+
+  /// Record a user selection so future searches boost this food's ranking.
+  /// Key is food.id if stable, otherwise a normalized name+source hash.
+  static Future<void> recordSelection(FoodItem food) async {
+    final key = _selectionKey(food);
+    final prefs = await SharedPreferences.getInstance();
+    final current = prefs.getInt('$_kSelectionCountKeyPrefix$key') ?? 0;
+    await prefs.setInt('$_kSelectionCountKeyPrefix$key', current + 1);
+    // Invalidate in-memory cache so next search picks up the new count
+    _selectionCounts = null;
+    dev.log('[FKR] recordSelection: $key → ${current + 1}', name: 'FKR');
+  }
+
+  /// Load (and cache) the selection counts from SharedPreferences.
+  static Future<Map<String, int>> _loadSelectionCounts() async {
+    if (_selectionCounts != null) return _selectionCounts!;
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs.getKeys()
+        .where((k) => k.startsWith(_kSelectionCountKeyPrefix))
+        .toList();
+    _selectionCounts = {
+      for (final k in keys)
+        k.substring(_kSelectionCountKeyPrefix.length): prefs.getInt(k) ?? 0
+    };
+    return _selectionCounts!;
+  }
+
+  /// Get the selection boost for a food item (capped at [kSelectionBoostCap]).
+  static double _selectionBoost(FoodItem food, Map<String, int> counts) {
+    final key = _selectionKey(food);
+    final count = counts[key] ?? 0;
+    return (count * kSelectionBoostPerPick).clamp(0.0, kSelectionBoostCap);
+  }
+
+  static String _selectionKey(FoodItem food) {
+    // Use stable id when it looks like a real db id, otherwise fall back to
+    // normalized name + source prefix so ephemeral ids (gemini_, off_, usda_)
+    // still match across sessions.
+    if (!food.id.startsWith('gemini_') &&
+        !food.id.startsWith('off_') &&
+        !food.id.startsWith('usda_') &&
+        food.id.isNotEmpty) {
+      return food.id;
+    }
+    return '${food.name.toLowerCase().trim().replaceAll(RegExp(r'\s+'), '_')}';
+  }
 
   static Future<List<FoodItem>> loadCommonFoods() async {
     if (_cachedCommonFoods != null) return _cachedCommonFoods!;
@@ -218,7 +273,7 @@ class FoodKnowledgeResolver {
     required List<FoodItem> commonFoods,
     required List<FoodItem> recents,
     CancelToken? cancel,
-    bool allowAi = true, // false for guests
+    bool allowAi = true, // false when no AI key is set
   }) async {
     final trimmed = input.trim();
     if (trimmed.isEmpty) return ParsedMeal.empty(trimmed);
@@ -292,6 +347,7 @@ class FoodKnowledgeResolver {
     if (query.trim().isEmpty) return [];
 
     final expanded = _expandQuery(query);
+    final selCounts = await _loadSelectionCounts();
 
     // Score all local sources simultaneously
     final scored = <_ScoredItem>[];
@@ -299,7 +355,8 @@ class FoodKnowledgeResolver {
     void scoreList(List<FoodItem> items, double bias) {
       for (final f in items) {
         final s = _score(expanded, _tokenize(f.name));
-        if (s > 0) scored.add(_ScoredItem(f, s + bias));
+        final boost = _selectionBoost(f, selCounts);
+        if (s > 0) scored.add(_ScoredItem(f, s + bias + boost));
       }
     }
 
@@ -318,7 +375,8 @@ class FoodKnowledgeResolver {
 
     for (final f in [...futures[0], ...futures[1]]) {
       final s = _score(expanded, _tokenize(f.name));
-      if (s > 0) scored.add(_ScoredItem(f, s));
+      final boost = _selectionBoost(f, selCounts);
+      if (s > 0) scored.add(_ScoredItem(f, s + boost));
     }
 
     scored.sort((a, b) => b.score.compareTo(a.score));
@@ -580,13 +638,16 @@ class FoodKnowledgeResolver {
     String query, {
     CancelToken? cancel,
   }) async {
-    if (cancel?.isCancelled == true || _usdaKey.isEmpty) return [];
+    if (cancel?.isCancelled == true) return [];
     try {
       final uri = Uri.parse(
         'https://api.nal.usda.gov/fdc/v1/foods/search'
-        '?query=${Uri.encodeComponent(query)}&pageSize=6&api_key=$_usdaKey',
+        '?query=${Uri.encodeComponent(query)}&pageSize=6',
       );
-      final resp = await http.get(uri).timeout(const Duration(seconds: 3));
+      // Key goes in a header, not the URL, so it stays out of request logs.
+      final resp = await http
+          .get(uri, headers: {'X-Api-Key': UsdaKeyService.key})
+          .timeout(const Duration(seconds: 3));
       if (cancel?.isCancelled == true) return [];
       if (resp.statusCode != 200) return [];
       final data = jsonDecode(resp.body);

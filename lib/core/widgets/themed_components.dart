@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:fitme/core/theme/managers/theme_manager.dart';
+import 'package:fitme/core/theme/app_theme.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // THEMED CARD COMPONENT
@@ -31,7 +32,7 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ThemeManager.instance.activeTheme;
-    final padding = this.padding ?? EdgeInsets.all(theme.spacing.md);
+    final padding = this.padding ?? EdgeInsets.all(Space.s16);
     final bgColor =
         backgroundColor ??
         (outlined ? Colors.transparent : theme.colors.surfacePrimary);
@@ -39,7 +40,7 @@ class AppCard extends StatelessWidget {
         this.borderColor ??
         (outlined ? theme.colors.surfaceBorder : Colors.transparent);
     final borderRadius =
-        this.borderRadius ?? BorderRadius.circular(theme.radius.lg);
+        this.borderRadius ?? BorderRadius.circular(Radii.lg);
 
     final decoration = BoxDecoration(
       color: bgColor,
@@ -117,7 +118,7 @@ class AppButton extends StatelessWidget {
           foregroundColor: fgColor,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(theme.radius.lg),
+            borderRadius: BorderRadius.circular(Radii.lg),
           ),
           disabledBackgroundColor: theme.colors.disabled,
           disabledForegroundColor: theme.colors.textDisabled,
@@ -164,7 +165,7 @@ class AppOutlinedButton extends StatelessWidget {
           foregroundColor: fgColor,
           side: BorderSide(color: borderColor),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(theme.radius.lg),
+            borderRadius: BorderRadius.circular(Radii.lg),
           ),
         ),
         label: Text(label),
@@ -230,20 +231,20 @@ class AppTextField extends StatelessWidget {
         prefixIcon: prefixIcon != null ? Icon(prefixIcon) : null,
         suffixIcon: suffix,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(theme.radius.md),
+          borderRadius: BorderRadius.circular(Radii.md),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(theme.radius.md),
+          borderRadius: BorderRadius.circular(Radii.md),
           borderSide: BorderSide(color: theme.colors.accent, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(theme.radius.md),
+          borderRadius: BorderRadius.circular(Radii.md),
           borderSide: BorderSide(color: theme.colors.error, width: 1.5),
         ),
         contentPadding: EdgeInsets.symmetric(
-          horizontal: theme.spacing.md,
-          vertical: theme.spacing.md,
+          horizontal: Space.s16,
+          vertical: Space.s16,
         ),
       ),
     );
@@ -280,7 +281,7 @@ class AppDialog extends StatelessWidget {
     return AlertDialog(
       backgroundColor: theme.colors.surfaceElevated,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(theme.radius.lg),
+        borderRadius: BorderRadius.circular(Radii.lg),
         side: BorderSide(color: theme.colors.surfaceBorder, width: 1),
       ),
       title: Text(
@@ -360,7 +361,7 @@ class AppBottomSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.colors.surfaceElevated,
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(theme.radius.xl),
+          top: Radius.circular(Radii.xxl),
         ),
         border: Border(
           top: BorderSide(color: theme.colors.surfaceBorder, width: 1),
@@ -370,19 +371,19 @@ class AppBottomSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showHandle) ...[
-            SizedBox(height: theme.spacing.md),
+            SizedBox(height: Space.s16),
             Container(
               width: 40,
               height: 4,
               decoration: BoxDecoration(
                 color: theme.colors.textSecondary,
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(Radii.pill),
               ),
             ),
           ],
-          SizedBox(height: theme.spacing.lg),
+          SizedBox(height: Space.s24),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: theme.spacing.lg),
+            padding: EdgeInsets.symmetric(horizontal: Space.s24),
             child: Text(
               title,
               style: TextStyle(
@@ -392,11 +393,11 @@ class AppBottomSheet extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(height: theme.spacing.md),
+          SizedBox(height: Space.s16),
           Expanded(
             child: SingleChildScrollView(
               child: Padding(
-                padding: EdgeInsets.all(theme.spacing.lg),
+                padding: EdgeInsets.all(Space.s24),
                 child: child,
               ),
             ),
@@ -434,12 +435,12 @@ class AppBadge extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(
-          horizontal: theme.spacing.sm,
-          vertical: theme.spacing.xs,
+          horizontal: Space.s8,
+          vertical: Space.s4,
         ),
         decoration: BoxDecoration(
           color: bgColor,
-          borderRadius: BorderRadius.circular(theme.radius.md),
+          borderRadius: BorderRadius.circular(Radii.md),
         ),
         child: Text(
           label,
@@ -470,7 +471,7 @@ class AppDivider extends StatelessWidget {
     final color = this.color ?? theme.colors.surfaceBorder;
     final thickness = this.thickness ?? 1.0;
     final padding =
-        this.padding ?? EdgeInsets.symmetric(vertical: theme.spacing.md);
+        this.padding ?? EdgeInsets.symmetric(vertical: Space.s16);
 
     return Padding(
       padding: padding,

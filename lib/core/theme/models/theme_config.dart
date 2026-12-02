@@ -180,8 +180,9 @@ class ThemeColors {
   static ThemeColors fromJson(Map<String, dynamic> json) {
     Color colorFromJson(dynamic value) {
       if (value is int) return Color(value);
-      if (value is String)
+      if (value is String) {
         return Color(int.parse(value.replaceFirst('0x', ''), radix: 16));
+      }
       return Colors.white; // Fallback
     }
 
@@ -414,8 +415,9 @@ class ThemeGradients {
   static ThemeGradients fromJson(Map<String, dynamic> json) {
     Color colorFromJson(dynamic value) {
       if (value is int) return Color(value);
-      if (value is String)
+      if (value is String) {
         return Color(int.parse(value.replaceFirst('0x', ''), radix: 16));
+      }
       return Colors.white;
     }
 
@@ -466,8 +468,9 @@ class ThemeCharts {
   static ThemeCharts fromJson(Map<String, dynamic> json) {
     Color colorFromJson(dynamic value) {
       if (value is int) return Color(value);
-      if (value is String)
+      if (value is String) {
         return Color(int.parse(value.replaceFirst('0x', ''), radix: 16));
+      }
       return Colors.white;
     }
 

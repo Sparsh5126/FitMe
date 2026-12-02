@@ -1,32 +1,39 @@
 import 'dart:developer' as dev;
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter/foundation.dart' show LicenseRegistry, LicenseEntryWithLineBreaks;
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fitme/core/theme/managers/theme_manager.dart';
 import 'package:fitme/core/theme/providers/theme_provider.dart';
 import 'package:fitme/features/app_shell.dart';
-import 'package:fitme/features/auth/providers/auth_provider.dart';
-import 'package:fitme/features/auth/screens/login_screen.dart';
 import 'package:fitme/features/onboarding/onboarding_screen.dart';
 import 'package:fitme/features/dashboard/providers/user_provider.dart';
-import 'package:fitme/features/auth/widgets/migration_dialog.dart';
 import 'dart:convert';
 import 'package:fitme/core/theme/models/theme_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:fitme/firebase_options.dart';
+import 'package:fitme/core/ai/ai_key_service.dart';
+import 'package:fitme/core/storage/legacy_data_import.dart';
 import 'package:fitme/features/rebalancer/services/rebalancer_service.dart';
+import 'package:fitme/core/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await dotenv.load(fileName: '.env');
+  // Inter ships inside the app (assets/fonts); never download fonts at runtime.
+  GoogleFonts.config.allowRuntimeFetching = false;
+  LicenseRegistry.addLicense(() async* {
+    final license = await rootBundle.loadString('assets/fonts/OFL.txt');
+    yield LicenseEntryWithLineBreaks(['Inter'], license);
+  });
 
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-
-  dev.log('[Main] Firebase initialised', name: 'App');
+  // All data is on-device. Import anything left from the old guest mode, and
+  // load the user's AI key into memory so AI calls never wait on the keystore.
+  await LegacyDataImport.runOnce();
+  await AiKeyService.load();
+  await UsdaKeyService.load();
 
   // Load custom and saved theme preferences
   try {
@@ -45,12 +52,21 @@ Future<void> main() async {
       }
     }
 
-    // 2. Then, switch to the selected theme if one was persisted
+    // 2. Then apply the saved choice. No choice, "system", or the retired
+    //    dark default all mean: follow the phone's light/dark setting.
     final savedThemeId = prefs.getString('selected_theme_id');
-    if (savedThemeId != null) {
+    final followSystem = savedThemeId == null ||
+        savedThemeId == ThemeManager.systemId ||
+        savedThemeId == 'fitme-default-amoled';
+    if (followSystem) {
+      ThemeManager.instance.followSystem = true;
+      ThemeManager.instance.applySystemBrightness(
+        WidgetsBinding.instance.platformDispatcher.platformBrightness,
+      );
+    } else {
       ThemeManager.instance.switchTheme(savedThemeId);
-      dev.log('[Main] Loaded active theme: $savedThemeId', name: 'App');
     }
+    dev.log('[Main] Theme: ${ThemeManager.instance.activeTheme.id}', name: 'App');
   } catch (e) {
     dev.log('[Main] Failed to load theme settings: $e', name: 'App');
   }
@@ -58,77 +74,49 @@ Future<void> main() async {
   runApp(const ProviderScope(child: FitMeApp()));
 }
 
-class FitMeApp extends ConsumerWidget {
+class FitMeApp extends ConsumerStatefulWidget {
   const FitMeApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final themeId = ref.watch(activeThemeIdProvider);
-    return MaterialApp(
-      key: ValueKey(
-        themeId,
-      ), // Forces complete widget tree rebuild on theme change
-      title: 'FitMe',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeManager.instance.themeData,
-      // AuthGate is the single entry point — no named routes needed.
-      home: const AuthGate(),
-    );
-  }
+  ConsumerState<FitMeApp> createState() => _FitMeAppState();
 }
 
-/// Listens to Firebase auth state via [authStateProvider] (a StreamProvider).
-/// Because it wraps a Stream, it reacts instantly to sign-in and sign-out
-/// without any polling or manual navigation calls from individual screens.
-///
-/// Navigation contract:
-///   loading  → splash / loading indicator (prevents flash of wrong screen)
-///   error    → login (fail-safe)
-///   null     → LoginScreen (not authenticated)
-///   User     → AppShell or OnboardingScreen depending on profile completion
-class AuthGate extends ConsumerWidget {
-  const AuthGate({super.key});
+class _FitMeAppState extends ConsumerState<FitMeApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final authAsync = ref.watch(authStateProvider);
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
-    dev.log(
-      '[AuthGate] state=${authAsync.runtimeType} '
-      'isLoading=${authAsync.isLoading} '
-      'value=${authAsync.value?.uid ?? "null"}',
-      name: 'Nav',
+  // Follow the phone switching between light and dark.
+  @override
+  void didChangePlatformBrightness() {
+    ref.read(activeThemeIdProvider.notifier).syncSystem(
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
     );
-    final isGuest = ref.watch(isGuestProvider);
+  }
 
-    return authAsync.when(
-      // ── Still resolving (app cold start) ────────────
-      loading: () => const _SplashScreen(),
-      error: (err, stack) =>
-          Scaffold(body: Center(child: Text('Auth Error: $err'))),
-      data: (user) {
-        if (user == null && !isGuest) {
-          dev.log(
-            '[AuthGate] No user & not Guest — routing to LoginScreen',
-            name: 'Nav',
-          );
-          return const PopScope(canPop: false, child: LoginScreen());
-        }
-
-        if (isGuest && user == null) {
-          dev.log(
-            '[AuthGate] Guest session active — entering AppShell',
-            name: 'Nav',
-          );
-          return const PopScope(canPop: false, child: AppShell());
-        }
-
-        dev.log(
-          '[AuthGate] Authenticated as ${user?.uid} — routing to ProfileGate',
-          name: 'Nav',
-        );
-        return const ProfileGate();
-      },
+  @override
+  Widget build(BuildContext context) {
+    final themeId = ref.watch(activeThemeIdProvider);
+    final theme = ThemeManager.instance.themeData;
+    return MaterialApp(
+      key: ValueKey(themeId), // Forces complete widget tree rebuild on theme change
+      title: 'FitMe',
+      debugShowCheckedModeBanner: false,
+      theme: theme,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: theme.appBarTheme.systemOverlayStyle ?? SystemUiOverlayStyle.dark,
+        child: child!,
+      ),
+      home: const ProfileGate(),
     );
   }
 }
@@ -146,7 +134,7 @@ class ProfileGate extends ConsumerWidget {
       loading: () => const _SplashScreen(),
       error: (e, _) {
         dev.log('[ProfileGate] Error loading profile: $e', name: 'Nav');
-        return const LoginScreen(); // Fail-safe
+        return const OnboardingScreen(); // Fail-safe: start fresh
       },
       data: (profile) {
         // If profile doesn't exist or age is 0, onboarding is required.
@@ -155,10 +143,7 @@ class ProfileGate extends ConsumerWidget {
             '[ProfileGate] Profile incomplete — routing to Onboarding',
             name: 'Nav',
           );
-          return const PopScope(
-            canPop: false,
-            child: MigrationDialog(child: OnboardingScreen()),
-          );
+          return const PopScope(canPop: false, child: OnboardingScreen());
         }
 
         dev.log(
@@ -169,17 +154,13 @@ class ProfileGate extends ConsumerWidget {
         // Run rebalancer on startup if due
         RebalancerService.runIfDue();
 
-        return const PopScope(
-          canPop: false,
-          child: MigrationDialog(child: AppShell()),
-        );
+        return const PopScope(canPop: false, child: AppShell());
       },
     );
   }
 }
 
-/// Shown while Firebase resolves the persisted auth token on cold start.
-/// Keeps the screen branded and prevents flash of login or app content.
+/// Shown while the local profile loads on cold start.
 class _SplashScreen extends StatelessWidget {
   const _SplashScreen();
 
@@ -195,13 +176,13 @@ class _SplashScreen extends StatelessWidget {
             Text(
               'FitMe',
               style: TextStyle(
-                color: Colors.white,
-                fontSize: 32,
+                color: AppTheme.textPrimary,
+                fontSize: TypeScale.display,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1.5,
               ),
             ),
-            SizedBox(height: 24),
+            SizedBox(height: Space.s24),
             SizedBox(
               width: 24,
               height: 24,

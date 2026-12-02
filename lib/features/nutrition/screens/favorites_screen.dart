@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitme/core/theme/app_theme.dart';
+import 'package:fitme/core/widgets/grouped.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
 import 'package:fitme/features/nutrition/providers/nutrition_provider.dart';
 import 'package:fitme/features/nutrition/screens/quantity_selection_screen.dart';
@@ -22,68 +23,32 @@ class FavoritesScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // ── Header ──────────────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppTheme.surface,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  const Text(
-                    'Favourites',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 22,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            Expanded(
-              child: favAsync.when(
-                loading: () => Center(
-                  child: CircularProgressIndicator(color: AppTheme.accent),
-                ),
-                error: (e, _) => Center(
-                  child: Text(
-                    '$e',
-                    style: const TextStyle(color: Colors.redAccent),
-                  ),
-                ),
-                data: (favs) {
-                  if (favs.isEmpty) return _EmptyFavourites();
-                  return ListView.builder(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: favs.length,
-                    itemBuilder: (_, i) => _FavTile(food: favs[i]),
-                  );
-                },
-              ),
-            ),
-          ],
+      appBar: AppBar(title: const Text('Favourites')),
+      body: favAsync.when(
+        loading: () => Center(
+          child: CircularProgressIndicator(color: AppTheme.textSecondary),
         ),
+        error: (e, _) => Center(
+          child: Text(
+            '$e',
+            style: AppTheme.text.body.copyWith(color: AppTheme.error),
+          ),
+        ),
+        data: (favs) {
+          if (favs.isEmpty) return const _EmptyFavourites();
+          return ListView(
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.only(
+              top: Space.s16,
+              bottom: MediaQuery.paddingOf(context).bottom + Space.s24,
+            ),
+            children: [
+              InsetGroup(
+                children: [for (final f in favs) _FavTile(food: f)],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -96,147 +61,110 @@ class _FavTile extends ConsumerWidget {
   final FoodItem food;
   const _FavTile({required this.food});
 
+  void _openQuantity(BuildContext context) => Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => QuantitySelectionScreen(baseFood: food)),
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+    final linkColor = AppTheme.isLight ? AppTheme.accentDark : AppTheme.accent;
+    return GroupRow(
+      title: displayName(food.name),
+      subtitle:
+          '${food.protein}g protein · ${food.carbs}g carbs · ${food.fats}g fat',
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${formatCount(food.calories)} kcal',
+            style: AppTheme.text.body.copyWith(
+              fontWeight: FontWeights.semibold,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(width: Space.s4),
+          // Remove from favourites
+          _IconAction(
+            icon: Icons.favorite_rounded,
+            color: AppTheme.error,
+            tooltip: 'Remove from favourites',
+            onTap: () {
+              HapticFeedback.lightImpact();
+              ref.read(foodActionsProvider).removeFavorite(food.name);
+            },
+          ),
+          // Quick log
+          _IconAction(
+            icon: Icons.add_circle_outline_rounded,
+            color: linkColor,
+            tooltip: 'Log',
+            onTap: () {
+              HapticFeedback.mediumImpact();
+              _openQuantity(context);
+            },
+          ),
+        ],
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: AppTheme.accent.withOpacity(0.12),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          alignment: Alignment.center,
-          child: Icon(Icons.favorite_rounded, color: AppTheme.accent, size: 20),
-        ),
-        title: Text(
-          food.name,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        subtitle: Text(
-          '${food.protein}g P  •  ${food.carbs}g C  •  ${food.fats}g F',
-          style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '${food.calories} kcal',
-              style: TextStyle(
-                color: AppTheme.accent,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(width: 8),
-            // Remove from favourites
-            GestureDetector(
-              onTap: () {
-                HapticFeedback.lightImpact();
-                ref.read(foodActionsProvider).removeFavorite(food.name);
-              },
-              child: Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: Colors.redAccent.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.redAccent.withOpacity(0.3)),
-                ),
-                child: const Icon(
-                  Icons.favorite_rounded,
-                  size: 16,
-                  color: Colors.redAccent,
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            // Quick log
-            GestureDetector(
-              onTap: () {
-                HapticFeedback.mediumImpact();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => QuantitySelectionScreen(baseFood: food),
-                  ),
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: AppTheme.accent.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.accent.withOpacity(0.3)),
-                ),
-                child: Icon(
-                  Icons.add_rounded,
-                  size: 16,
-                  color: AppTheme.accent,
-                ),
-              ),
-            ),
-          ],
-        ),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => QuantitySelectionScreen(baseFood: food),
-          ),
-        ),
-      ),
+      onTap: () => _openQuantity(context),
     );
   }
+}
+
+class _IconAction extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String tooltip;
+  final VoidCallback onTap;
+  const _IconAction({
+    required this.icon,
+    required this.color,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.s8),
+        child: Icon(icon, size: 20, color: color),
+      ),
+    ),
+  );
 }
 
 // ─────────────────────────────────────────────
 // EMPTY STATE
 // ─────────────────────────────────────────────
 class _EmptyFavourites extends StatelessWidget {
+  const _EmptyFavourites();
+
   @override
   Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          width: 80,
-          height: 80,
-          decoration: BoxDecoration(
-            color: AppTheme.surface,
-            shape: BoxShape.circle,
-          ),
-          alignment: Alignment.center,
-          child: Icon(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.s32),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
             Icons.favorite_border_rounded,
-            color: AppTheme.textSecondary,
-            size: 36,
+            color: AppTheme.textDisabled,
+            size: 40,
           ),
-        ),
-        const SizedBox(height: 20),
-        const Text(
-          'No favourites yet',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
+          const SizedBox(height: Space.s16),
+          Text('No favourites yet', style: AppTheme.text.subheading),
+          const SizedBox(height: Space.s8),
+          Text(
+            'Tap the heart on any food card to save it here.',
+            style: AppTheme.text.bodySecondary,
+            textAlign: TextAlign.center,
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Tap the ♡ on any food card to save it here.',
-          style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
-          textAlign: TextAlign.center,
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }

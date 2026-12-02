@@ -2,15 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:fitme/core/ai/ai_key_service.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
 
 class GeminiService {
-  static String get _apiKey => dotenv.env['GEMINI_API_KEY'] ?? '';
+  static String get _apiKey => AiKeyService.key ?? '';
 
   // Text model
   static String get _textUrl =>
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$_apiKey';
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
 
   // Vision model (same endpoint – flash is multimodal)
   static String get _visionUrl => _textUrl;
@@ -138,7 +138,7 @@ Rules:
   static void _assertApiKey() {
     if (_apiKey.isEmpty) {
       throw Exception(
-        'GEMINI_API_KEY is not set in .env. Add it and restart the app.',
+        'No AI key set. Add your Gemini key in Settings → AI key.',
       );
     }
   }
@@ -148,7 +148,7 @@ Rules:
     final response = await http
         .post(
           Uri.parse(url),
-          headers: {'Content-Type': 'application/json'},
+          headers: AiKeyService.headers(),
           body: body,
         )
         .timeout(const Duration(seconds: 10));

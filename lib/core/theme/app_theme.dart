@@ -1,67 +1,101 @@
 import 'package:flutter/material.dart';
-import 'package:fitme/core/theme/models/theme_config.dart';
+
+import 'package:fitme/core/theme/app_text_styles.dart';
 import 'package:fitme/core/theme/managers/theme_manager.dart';
+import 'package:fitme/core/theme/models/theme_config.dart';
 import 'package:fitme/core/theme/themes/fitme_default_theme.dart';
 
-/// Legacy compatibility class - provides static access to current theme colors
+export 'package:fitme/core/theme/tokens.dart';
+
+/// Single entry point for styling.
 ///
-/// NEW APPROACH:
-/// For new screens, use ThemeManager or the Riverpod provider directly
-/// For migrating existing screens, gradually replace AppTheme.color with theme tokens
+/// * Theme colors: `AppTheme.accent`, `AppTheme.textPrimary`, … (these follow
+///   the selected theme; values live in `themes/*.dart`).
+/// * Text styles: `AppTheme.text.body`, `AppTheme.text.heading`, …
+/// * Structural tokens (exported from tokens.dart): `Space.s16`, `Radii.md`,
+///   `TypeScale.body`, `FontWeights.bold`, `FixedColors.*`.
 ///
-/// Example migration:
-///   OLD: Colors.white, AppTheme.accent
-///   NEW: theme.colors.textPrimary, theme.colors.accent
+/// Importing this file is enough to get all of them.
 class AppTheme {
-  // ── Dynamic Theme Colors ──────────
-  static Color get background =>
-      ThemeManager.instance.activeTheme.colors.backgroundPrimary;
-  static Color get surface =>
-      ThemeManager.instance.activeTheme.colors.surfacePrimary;
-  static Color get surfaceElevated =>
-      ThemeManager.instance.activeTheme.colors.surfaceElevated;
-  static Color get accent => ThemeManager.instance.activeTheme.colors.accent;
-  static Color get textPrimary =>
-      ThemeManager.instance.activeTheme.colors.textPrimary;
-  static Color get textSecondary =>
-      ThemeManager.instance.activeTheme.colors.textSecondary;
+  AppTheme._();
 
-  // ── Macro colors ─────────────────────────
-  static Color get proteinColor =>
-      ThemeManager.instance.activeTheme.colors.proteinColor;
-  static Color get carbsColor =>
-      ThemeManager.instance.activeTheme.colors.carbsColor;
-  static Color get fatsColor =>
-      ThemeManager.instance.activeTheme.colors.fatsColor;
-  static Color get waterColor =>
-      ThemeManager.instance.activeTheme.colors.waterColor;
-  static Color get caloriesColor =>
-      ThemeManager.instance.activeTheme.colors.caloriesColor;
+  static ThemeColors get _c => ThemeManager.instance.activeTheme.colors;
 
-  // ── Semantic colors ──────────────────────
-  static Color get success => ThemeManager.instance.activeTheme.colors.success;
-  static Color get warning => ThemeManager.instance.activeTheme.colors.warning;
-  static Color get error => ThemeManager.instance.activeTheme.colors.error;
+  // ── Surfaces ──────────────────────────────
+  static Color get background => _c.backgroundPrimary;
+  static Color get backgroundSecondary => _c.backgroundSecondary;
+  static Color get surface => _c.surfacePrimary;
+  static Color get surfaceSecondary => _c.surfaceSecondary;
+  static Color get surfaceElevated => _c.surfaceElevated;
+  static Color get border => _c.surfaceBorder;
+  static Color get overlay => _c.overlay;
 
-  // ── Theme data ───────────────────────────
-  /// Get dark theme data (now uses ThemeConfig)
-  static ThemeData get dark {
-    return FitMeDefaultTheme.toThemeData(FitMeDefaultTheme.config);
+  // ── Text ──────────────────────────────────
+  static Color get textPrimary => _c.textPrimary;
+  static Color get textSecondary => _c.textSecondary;
+  static Color get textDisabled => _c.textDisabled;
+
+  // ── Interactive ───────────────────────────
+  static Color get accent => _c.accent;
+  static Color get accentDark => _c.accentDark;
+
+  /// Text/icons placed on an accent-filled surface.
+  static Color get onAccent => FitMeDefaultTheme.onAccent;
+
+  static bool get isLight =>
+      FitMeDefaultTheme.brightnessOf(currentTheme) == Brightness.light;
+
+  // ── Macro colors ──────────────────────────
+  static Color get proteinColor => _c.proteinColor;
+  static Color get carbsColor => _c.carbsColor;
+  static Color get fatsColor => _c.fatsColor;
+  static Color get waterColor => _c.waterColor;
+  static Color get caloriesColor => _c.caloriesColor;
+
+  // ── Semantic ──────────────────────────────
+  static Color get success => _c.success;
+  static Color get warning => _c.warning;
+  static Color get error => _c.error;
+
+  /// Informational highlights, including AI-assisted features.
+  static Color get info => _c.info;
+
+  /// [color] adjusted until it reads as text (4.5:1) on [background]
+  /// (default: the group surface). Data colors like carbs green or water cyan
+  /// are fine for bars and dots but too light for text in light mode; wrap
+  /// them in this whenever they color words or numbers.
+  static Color readable(Color color, {Color? background}) {
+    final bg = background ?? surface;
+    final key = (color.toARGB32(), bg.toARGB32());
+    final cached = _readableCache[key];
+    if (cached != null) return cached;
+    var hsl = HSLColor.fromColor(color);
+    final darken = bg.computeLuminance() > 0.5;
+    var result = color;
+    for (var i = 0; i < 40 && _contrast(result, bg) < 4.5; i++) {
+      final l = (hsl.lightness + (darken ? -0.02 : 0.02)).clamp(0.0, 1.0);
+      hsl = hsl.withLightness(l);
+      result = hsl.toColor();
+    }
+    _readableCache[key] = result;
+    return result;
   }
 
-  // ── New theme-aware accessors ──────────────
-  /// Get current theme configuration
+  static final Map<(int, int), Color> _readableCache = {};
+
+  static double _contrast(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    final hi = la > lb ? la : lb, lo = la > lb ? lb : la;
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  // ── Typography ────────────────────────────
+  static AppTextStyles get text => AppTextStyles(_c);
+
+  // ── Theme data ────────────────────────────
+  static ThemeData get dark =>
+      FitMeDefaultTheme.toThemeData(FitMeDefaultTheme.config);
+
   static ThemeConfig get currentTheme => ThemeManager.instance.activeTheme;
-
-  /// Get current theme colors
   static ThemeColors get currentColors => currentTheme.colors;
-
-  /// Get current theme typography
-  static ThemeTypography get currentTypography => currentTheme.typography;
-
-  /// Get current theme spacing
-  static ThemeSpacing get currentSpacing => currentTheme.spacing;
-
-  /// Get current theme radius
-  static ThemeRadius get currentRadius => currentTheme.radius;
 }

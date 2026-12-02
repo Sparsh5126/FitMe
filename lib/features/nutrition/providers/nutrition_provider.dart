@@ -1,15 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
 import 'package:fitme/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:fitme/features/nutrition/services/food_search_service.dart';
-import 'package:fitme/features/dashboard/providers/user_provider.dart';
 import 'package:fitme/features/recipes/models/recipe_model.dart';
 import 'package:fitme/features/gamification/services/insights_aggregation_service.dart';
-import 'package:fitme/features/fitpoints/providers/fitpoints_provider.dart';
-import 'package:fitme/features/fitpoints/models/fitpoints_models.dart';
-import 'package:fitme/features/insights/services/ai_usage_service.dart';
+import 'package:fitme/features/consistency/providers/consistency_provider.dart';
 
 final _repo = NutritionRepository();
 
@@ -80,62 +76,6 @@ class FoodActions {
       '[NutritionProvider] Logging food: ${food.name} (${food.calories} cals)',
     );
     await _repo.addLog(food);
-
-    // Award FitPoints for logging food
-    final service = _ref.read(fitPointsServiceProvider);
-    final profile = _ref.read(userProfileProvider).value;
-    final userId = profile?.uid ?? '';
-    final isGuest = profile == null;
-
-    final fpRecord = await service.getRecord(userId, isGuest);
-    final todayTxs = await service.getTodayTransactions(userId, isGuest);
-
-    final award = service.awardPoints(
-      userId: userId,
-      action: FitPointAction.logMeal,
-      record: fpRecord,
-      todayTransactions: todayTxs,
-      targetMeal: MealLogEntry(
-        id: food.id,
-        userId: userId,
-        mealName: food.name,
-        ingredients: food.ingredients ?? [food.name],
-        calories: food.calories.toDouble(),
-        proteinGrams: food.protein.toDouble(),
-        carbGrams: food.carbs.toDouble(),
-        fatGrams: food.fats.toDouble(),
-        loggedAt: DateTime.now(),
-      ),
-      calorieTarget: profile?.dynamicCalories.toDouble(),
-      proteinTarget: profile?.dynamicProtein.toDouble(),
-    );
-
-    if (award.awarded) {
-      debugPrint(
-        '[NutritionProvider] FitPoints awarded: ${award.pointsEarned}',
-      );
-      final updatedRecord = service.applyAward(record: fpRecord, result: award);
-      await service.saveRecord(updatedRecord);
-
-      // Persist transaction for non-guests
-      if (!isGuest) {
-        final tx = service.buildTransaction(
-          userId: userId,
-          action: FitPointAction.logMeal,
-          result: award,
-          tier: fpRecord.currentTier,
-          metadata: '{"foodId": "${food.id}"}',
-        );
-        FirebaseFirestore.instance
-            .collection('users')
-            .doc(userId)
-            .collection('gamification')
-            .doc('fitpoints')
-            .collection('transactions')
-            .doc(tx.id)
-            .set(tx.toJson());
-      }
-    }
 
     // Invalidate recents so they refresh
     _ref.invalidate(recentsProvider);
@@ -210,17 +150,11 @@ class FoodActions {
     await _repo.deleteCustomMeal(name);
   }
 
-  // Increment smart logger daily counter
-  Future<void> incrementSmartLoggerCount() async {
-    await AiUsageService.consume();
-    _ref.invalidate(userProfileProvider);
-  }
-
   void _triggerAggregates() {
     // Invalidate the unified consistency snapshot provider
     // This will trigger re-calculation across all screens (Home, Streak, Insights)
     debugPrint(
-      '[NutritionProvider] ✓ Invalidating consistency snapshot (triggers full streak/fp recalc)',
+      '[NutritionProvider] ✓ Invalidating consistency snapshot (streak recalc)',
     );
     _ref.invalidate(consistencySnapshotProvider);
 
@@ -236,12 +170,21 @@ final dailyTotalsProvider = Provider<Map<String, int>>((ref) {
   final mealsAsync = ref.watch(nutritionProvider);
   final meals = mealsAsync.value ?? [];
 
-  int cals = 0, pro = 0, carbs = 0, fats = 0;
+  int cals = 0, pro = 0, carbs = 0, fats = 0, water = 0;
   for (final m in meals) {
     cals += m.calories;
     pro += m.protein;
     carbs += m.carbs;
     fats += m.fats;
+    if (m.name.toLowerCase() == 'water') {
+      water += m.consumedAmount.toInt();
+    }
   }
-  return {'calories': cals, 'protein': pro, 'carbs': carbs, 'fats': fats};
+  return {
+    'calories': cals, 
+    'protein': pro, 
+    'carbs': carbs, 
+    'fats': fats,
+    'water': water
+  };
 });

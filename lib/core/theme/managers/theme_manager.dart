@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fitme/core/theme/models/theme_config.dart';
 import 'package:fitme/core/theme/themes/fitme_default_theme.dart';
 import 'package:fitme/core/theme/themes/fitme_ocean_theme.dart';
+import 'package:fitme/core/theme/themes/fitme_apple_theme.dart';
 
 /// Manages theme state, switching, and persistence
 class ThemeManager {
@@ -10,9 +11,30 @@ class ThemeManager {
 
   // Map of available themes
   final Map<String, ThemeConfig> _themes = {
+    FitMeAppleTheme.lightId: FitMeAppleTheme.light,
+    FitMeAppleTheme.darkId: FitMeAppleTheme.dark,
     'fitme-default-amoled': FitMeDefaultTheme.config,
     'fitme-ocean': FitMeOceanTheme.config,
   };
+
+  /// Saved-preference value meaning "follow the phone's light/dark setting".
+  static const systemId = 'system';
+
+  /// True while the app follows the phone's appearance (the default).
+  bool followSystem = true;
+
+  /// Picks FitMe Light or FitMe Dark for [brightness] when following the
+  /// system. Returns true when the active theme changed.
+  bool applySystemBrightness(Brightness brightness) {
+    if (!followSystem) return false;
+    final target = brightness == Brightness.dark
+        ? FitMeAppleTheme.dark
+        : FitMeAppleTheme.light;
+    if (_activeTheme.id == target.id) return false;
+    _activeTheme = target;
+    _notifyListeners();
+    return true;
+  }
 
   // Current active theme
   late ThemeConfig _activeTheme;
@@ -21,7 +43,7 @@ class ThemeManager {
   final List<VoidCallback> _listeners = [];
 
   ThemeManager._internal() {
-    _activeTheme = FitMeDefaultTheme.config;
+    _activeTheme = FitMeAppleTheme.light;
   }
 
   /// Get current active theme
@@ -50,6 +72,7 @@ class ThemeManager {
       return false;
     }
 
+    followSystem = false;
     _activeTheme = theme;
     _notifyListeners();
     return true;
@@ -113,7 +136,8 @@ class ThemeManager {
 
   /// Reset to default theme
   void resetToDefault() {
-    _activeTheme = FitMeDefaultTheme.config;
+    followSystem = true;
+    _activeTheme = FitMeAppleTheme.light;
     _notifyListeners();
   }
 

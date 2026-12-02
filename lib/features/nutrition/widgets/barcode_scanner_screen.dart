@@ -93,13 +93,13 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     final isNotFound = _state == _ScanState.notFound;
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: FixedColors.mediaBackground,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
+        backgroundColor: FixedColors.mediaBackground,
+        foregroundColor: FixedColors.mediaForeground,
         title: Text(
           isFetching ? 'Fetching food…' : 'Scan Barcode',
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(fontWeight: FontWeights.semibold),
         ),
         actions: [
           if (_state == _ScanState.scanning)
@@ -124,10 +124,12 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                 height: 160,
                 decoration: BoxDecoration(
                   border: Border.all(
-                    color: isFetching ? Colors.white24 : AppTheme.accent,
+                    color: isFetching
+                        ? FixedColors.mediaControl
+                        : FixedColors.mediaForeground,
                     width: 2,
                   ),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(Radii.md),
                 ),
               ),
             ),
@@ -141,50 +143,37 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
               child: Text(
                 'Point at a product barcode',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white70, fontSize: 14),
+                style: TextStyle(color: FixedColors.mediaForegroundMuted, fontSize: TypeScale.body),
               ),
             ),
 
           // ── "Fetching food…" overlay ─────────────────────────────────────
           if (isFetching)
             Container(
-              color: Colors.black54,
+              color: FixedColors.mediaScrim,
               alignment: Alignment.center,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 32,
-                  vertical: 28,
+                  horizontal: Space.s32,
+                  vertical: Space.s32,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1A2332),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: AppTheme.accent.withValues(alpha: 0.3),
-                  ),
+                  color: AppTheme.surfaceElevated,
+                  borderRadius: BorderRadius.circular(Radii.lg),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     CircularProgressIndicator(
-                      color: AppTheme.accent,
+                      color: AppTheme.textSecondary,
                       strokeWidth: 3,
                     ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'Fetching food…',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Space.s20),
+                    Text('Fetching food…', style: AppTheme.text.subheading),
+                    const SizedBox(height: Space.s4),
                     Text(
                       'Looking up product details',
-                      style: TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 13,
-                      ),
+                      style: AppTheme.text.bodySecondary,
                     ),
                   ],
                 ),
@@ -197,16 +186,16 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
               child: GestureDetector(
                 onTap: () {}, // absorb taps on dimmed background
                 child: Container(
-                  color: Colors.black54,
+                  color: FixedColors.mediaScrim,
                   alignment: Alignment.bottomCenter,
                   child: SafeArea(
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF1A2332),
+                      padding: const EdgeInsets.fromLTRB(Space.s24, Space.s24, Space.s24, Space.s32),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceElevated,
                         borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(24),
+                          top: Radius.circular(Radii.xxl),
                         ),
                       ),
                       child: Column(
@@ -214,39 +203,35 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                         children: [
                           // Handle
                           Container(
-                            width: 40,
-                            height: 4,
+                            width: 36,
+                            height: 5,
                             decoration: BoxDecoration(
-                              color: Colors.white24,
-                              borderRadius: BorderRadius.circular(2),
+                              color: AppTheme.textDisabled,
+                              borderRadius: BorderRadius.circular(Radii.pill),
                             ),
                           ),
-                          const SizedBox(height: 20),
-                          const Icon(
+                          const SizedBox(height: Space.s20),
+                          Icon(
                             Icons.search_off_rounded,
-                            color: Colors.white38,
+                            color: AppTheme.textDisabled,
                             size: 44,
                           ),
-                          const SizedBox(height: 14),
-                          const Text(
+                          const SizedBox(height: Space.s16),
+                          Text(
                             'Product not found',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
+                            style: AppTheme.text.subheading.copyWith(
+                              fontSize: TypeScale.titleLg,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: Space.s4),
                           Text(
                             "This product isn't in our database yet.\nYou can search by name or add it manually.",
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 13,
+                            style: AppTheme.text.bodySecondary.copyWith(
                               height: 1.5,
                             ),
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: Space.s32),
                           Row(
                             children: [
                               Expanded(
@@ -258,20 +243,18 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                                   ),
                                   label: const Text('Search by Name'),
                                   style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.white,
-                                    side: const BorderSide(
-                                      color: Colors.white24,
-                                    ),
+                                    foregroundColor: AppTheme.textPrimary,
+                                    side: BorderSide(color: AppTheme.border),
                                     padding: const EdgeInsets.symmetric(
-                                      vertical: 14,
+                                      vertical: Space.s16,
                                     ),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(Radii.md),
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: Space.s12),
                               Expanded(
                                 child: ElevatedButton.icon(
                                   onPressed: _rescan,
@@ -282,13 +265,13 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                                   label: const Text('Rescan'),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppTheme.accent,
-                                    foregroundColor: AppTheme.background,
+                                    foregroundColor: AppTheme.onAccent,
                                     padding: const EdgeInsets.symmetric(
-                                      vertical: 14,
+                                      vertical: Space.s16,
                                     ),
                                     elevation: 0,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(Radii.md),
                                     ),
                                   ),
                                 ),

@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fitme/core/theme/models/theme_config.dart';
@@ -14,6 +15,24 @@ class ActiveThemeNotifier extends Notifier<String> {
   String build() {
     // Return the ID of the active theme
     return ThemeManager.instance.activeTheme.id;
+  }
+
+  /// Follow the phone's light/dark setting (the default) and persist it.
+  Future<void> followSystem(Brightness brightness) async {
+    ThemeManager.instance.followSystem = true;
+    ThemeManager.instance.applySystemBrightness(brightness);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_themePrefKey, ThemeManager.systemId);
+    } catch (_) {}
+    state = ThemeManager.instance.activeTheme.id;
+  }
+
+  /// Called when the phone's appearance changes; not persisted.
+  void syncSystem(Brightness brightness) {
+    if (ThemeManager.instance.applySystemBrightness(brightness)) {
+      state = ThemeManager.instance.activeTheme.id;
+    }
   }
 
   /// Switch to a theme by ID and persist

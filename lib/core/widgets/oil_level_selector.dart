@@ -17,35 +17,26 @@ class OilLevelSelector extends StatelessWidget {
   });
 
   static const _labels = ['Light', 'Normal', 'Heavy'];
-  static const _emojis = ['🥗', '🍛', '🧈'];
   static const _descriptions = [
     'Less oil / ghee',
     'Standard recipe',
     'Extra ghee / fried',
   ];
 
-  Color _sliderColor(OilLevel level) {
-    switch (level) {
-      case OilLevel.light:
-        return const Color(0xFF00C7FF); // cyan – light
-      case OilLevel.normal:
-        return AppTheme.accent; // orange – normal
-      case OilLevel.heavy:
-        return const Color(0xFFFF453A); // red – heavy
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final idx = value.index2;
-    final activeColor = _sliderColor(value);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      padding: const EdgeInsets.fromLTRB(
+        Space.s16,
+        Space.s12,
+        Space.s16,
+        Space.s12,
+      ),
       decoration: BoxDecoration(
         color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: activeColor.withOpacity(0.25), width: 1.2),
+        borderRadius: BorderRadius.circular(Radii.md),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,13 +44,16 @@ class OilLevelSelector extends StatelessWidget {
           // ── Header row ─────────────────────────────────────────────────
           Row(
             children: [
-              const Text('🫕 ', style: TextStyle(fontSize: 15)),
-              const Text(
+              Icon(
+                Icons.water_drop_outlined,
+                size: 18,
+                color: AppTheme.textSecondary,
+              ),
+              const SizedBox(width: Space.s8),
+              Text(
                 'Richness',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
+                style: AppTheme.text.body.copyWith(
+                  fontWeight: FontWeights.semibold,
                 ),
               ),
               const Spacer(),
@@ -68,33 +62,37 @@ class OilLevelSelector extends StatelessWidget {
                 transitionBuilder: (child, anim) =>
                     FadeTransition(opacity: anim, child: child),
                 child: Text(
-                  '${_emojis[idx]}  ${_labels[idx]}',
+                  _labels[idx],
                   key: ValueKey(idx),
-                  style: TextStyle(
-                    color: activeColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                  style: AppTheme.text.bodySecondary.copyWith(
+                    color: AppTheme.textPrimary,
+                    fontWeight: FontWeights.semibold,
                   ),
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: Space.s8),
 
-          // ── Slider ──────────────────────────────────────────────────────
+          // ── Slider (neutral control) ────────────────────────────────────
           SliderTheme(
             data: SliderThemeData(
               trackHeight: 4,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+              thumbShape: const RoundSliderThumbShape(
+                enabledThumbRadius: 10,
+                elevation: 2,
+              ),
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
-              activeTrackColor: activeColor,
-              inactiveTrackColor: AppTheme.background,
-              thumbColor: activeColor,
-              overlayColor: activeColor.withOpacity(0.15),
-              tickMarkShape: const RoundSliderTickMarkShape(tickMarkRadius: 4),
-              activeTickMarkColor: activeColor.withOpacity(0.6),
-              inactiveTickMarkColor: Colors.white.withOpacity(0.15),
+              activeTrackColor: AppTheme.textPrimary,
+              inactiveTrackColor: AppTheme.surfaceSecondary,
+              thumbColor: AppTheme.isLight
+                  ? AppTheme.surface
+                  : AppTheme.textPrimary,
+              overlayColor: AppTheme.textPrimary.withValues(alpha: 0.08),
+              tickMarkShape: const RoundSliderTickMarkShape(tickMarkRadius: 3),
+              activeTickMarkColor: AppTheme.surface,
+              inactiveTickMarkColor: AppTheme.textDisabled,
             ),
             child: Slider(
               value: idx.toDouble(),
@@ -110,43 +108,34 @@ class OilLevelSelector extends StatelessWidget {
 
           // ── Tick labels ─────────────────────────────────────────────────
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: Space.s12),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: List.generate(3, (i) {
                 final isActive = i == idx;
                 return Text(
                   _labels[i],
-                  style: TextStyle(
-                    color: isActive ? activeColor : AppTheme.textSecondary,
-                    fontSize: 11,
-                    fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                  style: AppTheme.text.caption.copyWith(
+                    color: isActive
+                        ? AppTheme.textPrimary
+                        : AppTheme.textSecondary,
+                    fontWeight:
+                        isActive ? FontWeights.semibold : FontWeights.regular,
                   ),
                 );
               }),
             ),
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: Space.s8),
 
-          // ── Description chip ────────────────────────────────────────────
+          // ── Description ─────────────────────────────────────────────────
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
-            child: Container(
+            child: Text(
+              _descriptions[idx],
               key: ValueKey(idx),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: activeColor.withOpacity(0.10),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                _descriptions[idx],
-                style: TextStyle(
-                  color: activeColor,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
+              style: AppTheme.text.label,
             ),
           ),
         ],
@@ -156,7 +145,7 @@ class OilLevelSelector extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// COMPACT PILL VARIANT  (used on Smart Logger food cards)
+// COMPACT SEGMENTED VARIANT  (used on Smart Logger food cards)
 // ─────────────────────────────────────────────────────────────────────────────
 class OilLevelPills extends StatelessWidget {
   final OilLevel value;
@@ -169,52 +158,60 @@ class OilLevelPills extends StatelessWidget {
   });
 
   static const _levels = [OilLevel.light, OilLevel.normal, OilLevel.heavy];
-  static const _labels = ['🥗 Light', '🍛 Normal', '🧈 Heavy'];
-
-  static const _colors = [
-    Color(0xFF00C7FF),
-    Color(0xFFFF9500),
-    Color(0xFFFF453A),
-  ];
+  static const _labels = ['Light', 'Normal', 'Heavy'];
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: List.generate(3, (i) {
-        final level = _levels[i];
-        final isActive = value == level;
-        final color = _colors[i];
-        return Expanded(
-          child: GestureDetector(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onChanged(level);
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              margin: EdgeInsets.only(right: i < 2 ? 6 : 0),
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(
-                color: isActive ? color.withOpacity(0.15) : AppTheme.surface,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: isActive ? color : Colors.transparent,
-                  width: 1.2,
+    final thumb = AppTheme.isLight ? AppTheme.surface : AppTheme.surfaceElevated;
+    return Container(
+      padding: const EdgeInsets.all(Space.s2),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceSecondary,
+        borderRadius: BorderRadius.circular(Radii.sm),
+      ),
+      child: Row(
+        children: List.generate(3, (i) {
+          final level = _levels[i];
+          final isActive = value == level;
+          return Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onChanged(level);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(vertical: Space.s4),
+                decoration: BoxDecoration(
+                  color: isActive ? thumb : Colors.transparent,
+                  borderRadius: BorderRadius.circular(Radii.sm - Space.s2),
+                  boxShadow: isActive
+                      ? [
+                          BoxShadow(
+                            color: FixedColors.shadow.withValues(alpha: 0.08),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ]
+                      : null,
                 ),
-              ),
-              child: Text(
-                _labels[i],
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: isActive ? color : AppTheme.textSecondary,
-                  fontSize: 11,
-                  fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                child: Text(
+                  _labels[i],
+                  textAlign: TextAlign.center,
+                  style: AppTheme.text.caption.copyWith(
+                    color: isActive
+                        ? AppTheme.textPrimary
+                        : AppTheme.textSecondary,
+                    fontWeight:
+                        isActive ? FontWeights.semibold : FontWeights.regular,
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-      }),
+          );
+        }),
+      ),
     );
   }
 }

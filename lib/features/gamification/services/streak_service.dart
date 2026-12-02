@@ -1,15 +1,11 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fitme/core/models/user_profile.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
 import 'package:fitme/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:fitme/features/notifications/notification_service.dart';
-import 'package:fitme/features/nutrition/services/local_nutrition_service.dart';
+import 'package:fitme/features/dashboard/providers/user_provider.dart';
 
 class StreakService {
-  static final _db = FirebaseFirestore.instance;
   static final _repo = NutritionRepository();
-  static String get _uid => FirebaseAuth.instance.currentUser?.uid ?? '';
 
   static const _milestones = [3, 5, 7, 14, 30, 60, 100];
 
@@ -22,22 +18,9 @@ class StreakService {
   }) async {
     final today = FoodItem.dateFor(DateTime.now());
 
-    int longest = 0;
-    int prevStreak = 0;
-    String lastEvaluated = '';
-
-    if (_uid.isNotEmpty) {
-      final doc = await _db.collection('users').doc(_uid).get();
-      final data = doc.data() ?? {};
-      lastEvaluated = data['streakLastEvaluated'] as String? ?? '';
-      longest = (data['longestStreak'] as int? ?? 0);
-      prevStreak = data['currentStreak'] as int? ?? 0;
-    } else {
-      // Guest mode
-      longest = profile.longestStreak;
-      prevStreak = profile.currentStreak;
-      lastEvaluated = profile.streakLastEvaluated;
-    }
+    final longest = profile.longestStreak;
+    final prevStreak = profile.currentStreak;
+    final lastEvaluated = profile.streakLastEvaluated;
 
     if (!force && lastEvaluated == today) {
       return; // already ran today, and not forced
@@ -47,21 +30,11 @@ class StreakService {
     final current = _calculateStreak(hitDays);
     final newLongest = current > longest ? current : longest;
 
-    if (_uid.isNotEmpty) {
-      await _db.collection('users').doc(_uid).update({
-        'currentStreak': current,
-        'longestStreak': newLongest,
-        'streakLastEvaluated': today,
-      });
-    } else {
-      // Guest mode
-      final updated = profile.copyWith(
-        currentStreak: current,
-        longestStreak: newLongest,
-        streakLastEvaluated: today,
-      );
-      await LocalNutritionService.saveProfile(updated);
-    }
+    await ProfileRepository.update({
+      'currentStreak': current,
+      'longestStreak': newLongest,
+      'streakLastEvaluated': today,
+    });
 
     // Fire milestone notification if newly crossed
     for (final m in _milestones) {
@@ -84,15 +57,11 @@ class StreakService {
 
   static Future<Set<String>> _getHitDays(int days) async {
     final now = DateTime.now();
-    final hitDays = <String>{};
-
-    for (int i = 0; i < days; i++) {
-      final date = now.subtract(Duration(days: i));
-      final dateStr = FoodItem.dateFor(date);
-      final logs = await _repo.getLogsForDate(dateStr);
-      if (logs.isNotEmpty) hitDays.add(dateStr);
-    }
-    return hitDays;
+    final logs = await _repo.getLogsForRange(
+      now.subtract(Duration(days: days - 1)),
+      now,
+    );
+    return logs.map((l) => l.dateString).toSet();
   }
 
   // Consecutive days from today backwards

@@ -37,6 +37,32 @@ class UserProfile {
 
   final String mantra;
 
+  /// Cardio target per week (WHO adults guideline: 150 min moderate).
+  final int weeklyCardioMinutes;
+
+  int get dailyCardioMinutes => (weeklyCardioMinutes / 7).round();
+
+  /// Sets new goals chosen by the user. Updates the base goals (`daily*`),
+  /// which the re-balancer adjusts from and resets to every Monday, and the
+  /// adjusted goals (`dynamic*`) so the change shows immediately.
+  UserProfile withGoals({
+    required int calories,
+    required int protein,
+    required int carbs,
+    required int fats,
+    String? goalPace,
+  }) => copyWith(
+    dailyCalories: calories,
+    dailyProtein: protein,
+    dailyCarbs: carbs,
+    dailyFats: fats,
+    dynamicCalories: calories,
+    dynamicProtein: protein,
+    dynamicCarbs: carbs,
+    dynamicFats: fats,
+    goalPace: goalPace,
+  );
+
   UserProfile({
     required this.uid,
     required this.name,
@@ -69,6 +95,7 @@ class UserProfile {
     this.longestStreak = 0,
     this.streakLastEvaluated = '',
     this.mantra = '',
+    this.weeklyCardioMinutes = 150,
   });
 
   // ── Pace helpers ────────────────────────────────────────────────────────────
@@ -247,6 +274,7 @@ class UserProfile {
     'longestStreak': longestStreak,
     'streakLastEvaluated': streakLastEvaluated,
     'mantra': mantra,
+    'weeklyCardioMinutes': weeklyCardioMinutes,
   };
 
   factory UserProfile.fromMap(Map<String, dynamic> map) => UserProfile(
@@ -281,6 +309,7 @@ class UserProfile {
     longestStreak: map['longestStreak']?.toInt() ?? 0,
     streakLastEvaluated: map['streakLastEvaluated'] ?? '',
     mantra: map['mantra'] ?? '',
+    weeklyCardioMinutes: map['weeklyCardioMinutes'] as int? ?? 150,
   );
 
   UserProfile copyWith({
@@ -315,6 +344,7 @@ class UserProfile {
     int? longestStreak,
     String? streakLastEvaluated,
     String? mantra,
+    int? weeklyCardioMinutes,
   }) => UserProfile(
     uid: uid ?? this.uid,
     name: name ?? this.name,
@@ -350,6 +380,7 @@ class UserProfile {
     longestStreak: longestStreak ?? this.longestStreak,
     streakLastEvaluated: streakLastEvaluated ?? this.streakLastEvaluated,
     mantra: mantra ?? this.mantra,
+    weeklyCardioMinutes: weeklyCardioMinutes ?? this.weeklyCardioMinutes,
   );
 
   double get bmi => weight / ((height / 100) * (height / 100));

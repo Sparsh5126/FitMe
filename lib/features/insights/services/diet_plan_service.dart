@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:fitme/core/ai/ai_key_service.dart';
 import 'package:fitme/core/models/user_profile.dart';
 
 class DietMealPlan {
@@ -37,7 +37,7 @@ class DietMealPlan {
 }
 
 class DietPlanService {
-  static String get _apiKey => dotenv.env['GEMINI_API_KEY'] ?? '';
+  static String get _apiKey => AiKeyService.key ?? '';
 
   static Future<List<DietMealPlan>?> generatePlan({
     required UserProfile profile,
@@ -126,14 +126,14 @@ Foods must be realistic, culturally appropriate (default to Indian/Global mix), 
 
     for (String model in models) {
       final url =
-          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$_apiKey';
+          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent';
 
       for (int i = 0; i <= delays.length; i++) {
         try {
           final response = await http
               .post(
                 Uri.parse(url),
-                headers: {'Content-Type': 'application/json'},
+                headers: AiKeyService.headers(),
                 body: body,
               )
               // INCREASED TIMEOUT TO 35 SECONDS FOR COMPLEX JSON GENERATION

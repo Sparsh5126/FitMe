@@ -1,10 +1,14 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fitme/core/theme/managers/theme_manager.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
-import 'package:fitme/features/fitpoints/providers/fitpoints_provider.dart';
-import 'package:fitme/features/fitpoints/models/fitpoints_models.dart';
+import 'package:fitme/features/consistency/providers/consistency_provider.dart';
+import 'package:fitme/features/consistency/models/consistency_models.dart';
+import 'package:fitme/core/theme/app_theme.dart';
+import 'package:fitme/core/widgets/grouped.dart';
+
+const _tabular = [FontFeature.tabularFigures()];
 
 // ── GLOBAL DEBUG PROVIDER (Riverpod 3.0 Safe) ────────────────────────
 class DebugStreakLevelNotifier extends Notifier<int?> {
@@ -34,235 +38,169 @@ class StreakScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final snapshotAsync = ref.watch(consistencySnapshotProvider);
     final debugLevel = ref.watch(debugStreakLevelProvider);
-    final theme = ThemeManager.instance.activeTheme;
 
     return Scaffold(
-      backgroundColor: theme.colors.backgroundPrimary,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 12, 16, 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      Icons.arrow_back_rounded,
-                      color: theme.colors.textPrimary,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  Text(
-                    'Consistency Streak',
-                    style: TextStyle(
-                      color: theme.colors.textPrimary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                  const Spacer(),
-                  // ── DEBUG BUTTON ─────────────────────────────────────────
-                  Tooltip(
-                    message: 'Debug 3D Models',
-                    child: IconButton(
-                      icon: Icon(
-                        debugLevel == null
-                            ? Icons.bug_report_outlined
-                            : Icons.bug_report,
-                        color: debugLevel == null
-                            ? theme.colors.textSecondary
-                            : theme.colors.accent,
-                      ),
-                      onPressed: () =>
-                          ref.read(debugStreakLevelProvider.notifier).cycle(),
-                    ),
-                  ),
-                ],
+      backgroundColor: AppTheme.background,
+      appBar: AppBar(
+        title: const Text('Streak'),
+        actions: [
+          // ── DEBUG BUTTON (debug builds only) ────────────────────────
+          if (kDebugMode)
+            IconButton(
+              tooltip: 'Debug 3D Models',
+              icon: Icon(
+                debugLevel == null
+                    ? Icons.bug_report_outlined
+                    : Icons.bug_report,
+                color: AppTheme.textSecondary,
+              ),
+              onPressed: () =>
+                  ref.read(debugStreakLevelProvider.notifier).cycle(),
+            ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (debugLevel != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: Space.s4),
+              color: AppTheme.surfaceSecondary,
+              child: Text(
+                'DEBUG MODE: Forcing Level $debugLevel',
+                textAlign: TextAlign.center,
+                style: AppTheme.text.overline,
               ),
             ),
-            if (debugLevel != null)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                color: theme.colors.accent.withOpacity(0.2),
+          Expanded(
+            child: snapshotAsync.when(
+              loading: () => Center(
+                child: CircularProgressIndicator(color: AppTheme.accent),
+              ),
+              error: (e, _) => Center(
                 child: Text(
-                  'DEBUG MODE: Forcing Level $debugLevel',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: theme.colors.accent,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  '$e',
+                  style: AppTheme.text.body.copyWith(color: AppTheme.error),
                 ),
               ),
-            Expanded(
-              child: snapshotAsync.when(
-                loading: () => Center(
-                  child: CircularProgressIndicator(color: theme.colors.accent),
-                ),
-                error: (e, _) => Center(
-                  child: Text('$e', style: const TextStyle(color: Colors.red)),
-                ),
-                data: (snap) {
-                  final displayLevel =
-                      debugLevel ?? _calculateLevel(snap.currentStreak);
+              data: (snap) {
+                final displayLevel =
+                    debugLevel ?? _levelFor(snap.currentStreak);
 
-                  return SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
+                return ListView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.only(
+                    top: Space.s16,
+                    bottom: MediaQuery.paddingOf(context).bottom + Space.s24,
+                  ),
+                  children: [
+                    // ── Reusable 3D Widget, large and centred ──
+                    Center(
+                      child: SizedBox(
+                        width: 340,
+                        height: 170,
+                        child: FitMe3DModel(level: displayLevel),
+                      ),
+                    ),
+                    const SizedBox(height: Space.s4),
+                    Text(
+                      'Drag to view from any angle',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.text.caption,
+                    ),
+                    const SizedBox(height: Space.s24),
+                    Text(
+                      'EFFICIENCY · ${(debugLevel != null ? StreakLevel.values[debugLevel] : snap.streakLevel).streakLabel.toUpperCase()}',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.text.overline,
+                    ),
+                    const SizedBox(height: Space.s8),
+                    Text(
+                      '${snap.currentStreak}',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.text.stat.copyWith(
+                        fontSize: TypeScale.giant,
+                        fontWeight: FontWeights.bold,
+                        letterSpacing: -2,
+                        height: 1,
+                        fontFeatures: _tabular,
+                      ),
+                    ),
+                    const SizedBox(height: Space.s4),
+                    Text(
+                      'day streak',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.text.body.copyWith(
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: Space.s4),
+
+                    // Days to next level
+                    _buildNextLevelInfo(snap),
+
+                    // ── Stats ──
+                    const GroupHeader('Stats'),
+                    InsetGroup(
+                      separatorIndent: Space.s48,
                       children: [
-                        const SizedBox(height: 16),
-                        // ── Reusable 3D Widget ──
-                        SizedBox(
-                          width: 300,
-                          height: 140,
-                          child: FitMe3DModel(level: displayLevel),
+                        _StatRow(
+                          icon: Icons.emoji_events_outlined,
+                          label: 'Longest',
+                          value: '${snap.longestStreak}d',
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'drag to view from any angle',
-                          style: TextStyle(
-                            color: theme.colors.textSecondary,
-                            fontSize: 11,
-                            letterSpacing: 0.5,
-                          ),
+                        _StatRow(
+                          icon: Icons.view_week_outlined,
+                          label: 'This Week',
+                          value: '${snap.weeklyActiveDays}/7',
                         ),
-                        const SizedBox(height: 14),
-                        Text(
-                          debugLevel != null
-                              ? StreakLevel.values[debugLevel].streakLabel
-                                    .toUpperCase()
-                              : snap.streakLevel.streakLabel.toUpperCase(),
-                          style: TextStyle(
-                            color: theme.colors.accent,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.5,
-                          ),
+                        _StatRow(
+                          icon: Icons.calendar_month_outlined,
+                          label: 'This Month',
+                          value: '${snap.monthlyActiveDays}d',
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${snap.currentStreak}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 72,
-                            fontWeight: FontWeight.w900,
-                            height: 1,
-                          ),
-                        ),
-                        Text(
-                          'day streak',
-                          style: TextStyle(
-                            color: theme.colors.textSecondary,
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-
-                        // Days to next level
-                        _buildNextLevelInfo(snap, theme),
-
-                        const SizedBox(height: 36),
-                        Row(
-                          children: [
-                            _StatCard(
-                              label: 'Longest',
-                              value: '${snap.longestStreak}d',
-                              color: theme.colors.accent,
-                              theme: theme,
-                            ),
-                            const SizedBox(width: 12),
-                            _StatCard(
-                              label: 'This Week',
-                              value: '${snap.weeklyActiveDays}/7',
-                              color: Colors.blueAccent,
-                              theme: theme,
-                            ),
-                            const SizedBox(width: 12),
-                            _StatCard(
-                              label: 'This Month',
-                              value: '${snap.monthlyActiveDays}d',
-                              color: Colors.purpleAccent,
-                              theme: theme,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 28),
-                        const Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'Progress to Next Level',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        _LevelProgressBar(snap: snap, theme: theme),
-                        const SizedBox(height: 28),
-                        const Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'Last 4 Weeks',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        _WeeklyGrid(hitDays: snap.hitDays, theme: theme),
-                        const SizedBox(height: 28),
-                        const Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'Progression Levels',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        _ProgressionLevels(
-                          currentLevel: displayLevel,
-                          theme: theme,
-                        ),
-                        const SizedBox(height: 40),
                       ],
                     ),
-                  );
-                },
-              ),
+
+                    // ── Progress ──
+                    const GroupHeader('Next Efficiency Level'),
+                    InsetGroup(
+                      padding: const EdgeInsets.all(Space.s16),
+                      children: [_LevelProgressBar(snap: snap)],
+                    ),
+
+                    // ── Last 4 weeks ──
+                    const GroupHeader('Last 4 Weeks'),
+                    InsetGroup(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Space.s8,
+                        vertical: Space.s12,
+                      ),
+                      children: [_WeeklyGrid(hitDays: snap.hitDays)],
+                    ),
+
+                    // ── Levels ──
+                    const GroupHeader('Efficiency Levels'),
+                    _ProgressionLevels(currentLevel: displayLevel),
+                  ],
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  int _calculateLevel(int streak) {
-    if (streak >= 180) return 5;
-    if (streak >= 90) return 4;
-    if (streak >= 45) return 3;
-    if (streak >= 22) return 2;
-    if (streak >= 8) return 1;
-    return 0;
-  }
-
-  Widget _buildNextLevelInfo(ConsistencySnapshot snap, dynamic theme) {
+  Widget _buildNextLevelInfo(ConsistencySnapshot snap) {
     if (snap.streakLevel == StreakLevel.maxLevel) {
       return const SizedBox();
     }
 
     return Text(
       '${snap.daysToNextLevel} more days to ${snap.nextLevelLabel}',
-      style: TextStyle(color: theme.colors.textSecondary, fontSize: 13),
+      textAlign: TextAlign.center,
+      style: AppTheme.text.bodySecondary,
     );
   }
 }
@@ -293,11 +231,16 @@ class Face {
 }
 
 class True3DGeometry {
-  static const Color silverSleeve = Color(0xFFF5F5F5);
-  static const Color darkIron = Color(0xFF7A7A7A);
-  static const Color plateBronze = Color(0xFFCD7F32);
-  static const Color plateSilver = Color(0xFFC0C0C0);
-  static const Color plateGold = Color(0xFFFFD700);
+  static const Color silverSleeve = FixedColors.steelLight;
+  static const Color darkIron = FixedColors.graphite;
+  static const Color collar = FixedColors.collar;
+  // Inside → out, like a loaded competition bar.
+  static const List<Color> plates = [
+    FixedColors.plateRed,
+    FixedColors.plateBlue,
+    FixedColors.plateYellow,
+    FixedColors.plateGreen,
+  ];
 
   static void _addCylinder(
     List<Face> faces,
@@ -362,14 +305,8 @@ class True3DGeometry {
       _addCylinder(faces, 0.22, 0.02, 0.10, silverSleeve);
     } else {
       _addCylinder(faces, 0.0, 1.0, 0.035, silverSleeve);
-      _addCylinder(faces, -0.52, 0.04, 0.07, silverSleeve);
-      _addCylinder(faces, 0.52, 0.04, 0.07, silverSleeve);
-
-      final plateColor = level >= 5
-          ? plateGold
-          : level == 4
-          ? plateSilver
-          : plateBronze;
+      _addCylinder(faces, -0.52, 0.04, 0.07, collar);
+      _addCylinder(faces, 0.52, 0.04, 0.07, collar);
 
       if (level >= 3) {
         _addCylinder(
@@ -377,7 +314,7 @@ class True3DGeometry {
           -0.57,
           0.06,
           0.40,
-          plateColor,
+          plates[0],
           labelLeft: level == 3 ? "FITME" : null,
         );
         _addCylinder(
@@ -385,7 +322,7 @@ class True3DGeometry {
           0.57,
           0.06,
           0.40,
-          plateColor,
+          plates[0],
           labelRight: level == 3 ? "FITME" : null,
         );
       }
@@ -395,7 +332,7 @@ class True3DGeometry {
           -0.63,
           0.05,
           0.40,
-          plateColor,
+          plates[1],
           labelLeft: level == 4 ? "FITME" : null,
         );
         _addCylinder(
@@ -403,15 +340,15 @@ class True3DGeometry {
           0.63,
           0.05,
           0.40,
-          plateColor,
+          plates[1],
           labelRight: level == 4 ? "FITME" : null,
         );
       }
       if (level >= 5) {
-        _addCylinder(faces, -0.68, 0.04, 0.40, plateColor);
-        _addCylinder(faces, 0.68, 0.04, 0.40, plateColor);
-        _addCylinder(faces, -0.73, 0.04, 0.40, plateColor, labelLeft: "FITME");
-        _addCylinder(faces, 0.73, 0.04, 0.40, plateColor, labelRight: "FITME");
+        _addCylinder(faces, -0.68, 0.04, 0.40, plates[2]);
+        _addCylinder(faces, 0.68, 0.04, 0.40, plates[2]);
+        _addCylinder(faces, -0.73, 0.04, 0.40, plates[3], labelLeft: "FITME");
+        _addCylinder(faces, 0.73, 0.04, 0.40, plates[3], labelRight: "FITME");
       }
 
       double outerSleeveStart = level == 2
@@ -672,7 +609,7 @@ class True3DPainter extends CustomPainter {
 
     final fillPaint = Paint()..style = PaintingStyle.fill;
     final strokePaint = Paint()
-      ..color = Colors.black.withOpacity(0.35)
+      ..color = FixedColors.shadow.withValues(alpha: 0.35)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.5;
 
@@ -729,7 +666,7 @@ class True3DPainter extends CustomPainter {
                 text: TextSpan(
                   text: char,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.85),
+                    color: FixedColors.plateLabel,
                     fontSize: fontSize,
                     fontWeight: FontWeight.w900,
                     fontFamily: 'Arial',
@@ -762,8 +699,7 @@ class True3DPainter extends CustomPainter {
 
 class _LevelProgressBar extends StatelessWidget {
   final ConsistencySnapshot snap;
-  final dynamic theme;
-  const _LevelProgressBar({required this.snap, required this.theme});
+  const _LevelProgressBar({required this.snap});
 
   @override
   Widget build(BuildContext context) {
@@ -774,34 +710,28 @@ class _LevelProgressBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Radii.pill),
           child: LinearProgressIndicator(
             value: progress,
-            backgroundColor: theme.colors.surfacePrimary,
-            color: theme.colors.accent,
-            minHeight: 10,
+            backgroundColor: AppTheme.surfaceSecondary,
+            color: AppTheme.textPrimary,
+            minHeight: 6,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.s8),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              level.streakLabel,
-              style: TextStyle(color: theme.colors.textSecondary, fontSize: 12),
-            ),
+            Text(level.streakLabel, style: AppTheme.text.label),
             Text(
               '${(progress * 100).round()}%',
-              style: TextStyle(
-                color: theme.colors.accent,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
+              style: AppTheme.text.label.copyWith(
+                color: AppTheme.textPrimary,
+                fontWeight: FontWeights.semibold,
+                fontFeatures: _tabular,
               ),
             ),
-            Text(
-              snap.nextLevelLabel,
-              style: TextStyle(color: theme.colors.textSecondary, fontSize: 12),
-            ),
+            Text(snap.nextLevelLabel, style: AppTheme.text.label),
           ],
         ),
       ],
@@ -811,8 +741,7 @@ class _LevelProgressBar extends StatelessWidget {
 
 class _WeeklyGrid extends StatelessWidget {
   final Set<String> hitDays;
-  final dynamic theme;
-  const _WeeklyGrid({required this.hitDays, required this.theme});
+  const _WeeklyGrid({required this.hitDays});
 
   @override
   Widget build(BuildContext context) {
@@ -843,20 +772,17 @@ class _WeeklyGrid extends StatelessWidget {
                   child: Text(
                     d,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: theme.colors.textSecondary,
-                      fontSize: 11,
-                    ),
+                    style: AppTheme.text.caption,
                   ),
                 ),
               )
               .toList(),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: Space.s4),
         ...List.generate(
           4,
           (week) => Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: Space.s4),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: List.generate(7, (day) {
@@ -867,17 +793,17 @@ class _WeeklyGrid extends StatelessWidget {
                   height: 36,
                   decoration: BoxDecoration(
                     color: cell.hit
-                        ? theme.colors.accent.withOpacity(0.85)
-                        : theme.colors.surfacePrimary,
-                    borderRadius: BorderRadius.circular(8),
+                        ? AppTheme.accent
+                        : AppTheme.surfaceSecondary,
+                    borderRadius: BorderRadius.circular(Radii.sm),
                     border: cell.isToday
-                        ? Border.all(color: theme.colors.accent, width: 2)
+                        ? Border.all(color: AppTheme.textPrimary, width: 1.5)
                         : null,
                   ),
                   child: cell.hit
                       ? Icon(
                           Icons.check_rounded,
-                          color: theme.colors.backgroundPrimary,
+                          color: AppTheme.onAccent,
                           size: 16,
                         )
                       : null,
@@ -893,45 +819,27 @@ class _WeeklyGrid extends StatelessWidget {
 
 class _ProgressionLevels extends StatelessWidget {
   final int currentLevel;
-  final dynamic theme;
-  const _ProgressionLevels({required this.currentLevel, required this.theme});
+  const _ProgressionLevels({required this.currentLevel});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return InsetGroup(
+      separatorIndent: Space.s16 + 64 + Space.s12,
       children: StreakLevel.values.asMap().entries.map((entry) {
         final idx = entry.key, level = entry.value;
         final isUnlocked = currentLevel >= idx, isCurrent = currentLevel == idx;
 
-        String durationText = '';
-        if (idx == 0) {
-          durationText = '0–7 days';
-        } else if (idx == 1) {
-          durationText = '8–21 days';
-        } else if (idx == 2) {
-          durationText = '22–44 days';
-        } else if (idx == 3) {
-          durationText = '45–89 days';
-        } else if (idx == 4) {
-          durationText = '90–149 days';
-        } else {
-          durationText = '150+ days';
-        }
+        // From the level thresholds, so the list can't drift from the logic.
+        final durationText = level == StreakLevel.maxLevel
+            ? '${level.startDays}+ days'
+            : '${level.startDays}–${StreakLevel.values[idx + 1].startDays - 1} days';
 
         final label = level.streakLabel;
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: isCurrent
-                ? theme.colors.accent.withOpacity(0.1)
-                : theme.colors.surfacePrimary,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isCurrent ? theme.colors.accent : Colors.transparent,
-              width: 1.5,
-            ),
+        return Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.s16,
+            vertical: Space.s12,
           ),
           child: Row(
             children: [
@@ -955,59 +863,52 @@ class _ProgressionLevels extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: Space.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       label,
-                      style: TextStyle(
+                      style: AppTheme.text.body.copyWith(
                         color: isUnlocked
-                            ? theme.colors.textPrimary
-                            : theme.colors.textSecondary,
-                        fontWeight: FontWeight.bold,
+                            ? AppTheme.textPrimary
+                            : AppTheme.textSecondary,
+                        fontWeight: FontWeights.medium,
                       ),
                     ),
-                    Text(
-                      durationText,
-                      style: TextStyle(
-                        color: theme.colors.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
+                    Text(durationText, style: AppTheme.text.label),
                   ],
                 ),
               ),
               if (isCurrent)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+                    horizontal: Space.s8,
+                    vertical: Space.s2,
                   ),
                   decoration: BoxDecoration(
-                    color: theme.colors.accent,
-                    borderRadius: BorderRadius.circular(20),
+                    color: AppTheme.surfaceSecondary,
+                    borderRadius: BorderRadius.circular(Radii.pill),
                   ),
                   child: Text(
                     'Current',
-                    style: TextStyle(
-                      color: theme.colors.backgroundPrimary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                    style: AppTheme.text.caption.copyWith(
+                      color: AppTheme.textPrimary,
+                      fontWeight: FontWeights.semibold,
                     ),
                   ),
                 )
               else if (isUnlocked)
                 Icon(
-                  Icons.check_circle_rounded,
-                  color: theme.colors.accent,
+                  Icons.check_rounded,
+                  color: AppTheme.textSecondary,
                   size: 20,
                 )
               else
                 Icon(
                   Icons.lock_outline_rounded,
-                  color: theme.colors.textSecondary,
+                  color: AppTheme.textDisabled,
                   size: 20,
                 ),
             ],
@@ -1018,45 +919,32 @@ class _ProgressionLevels extends StatelessWidget {
   }
 }
 
-class _StatCard extends StatelessWidget {
+class _StatRow extends StatelessWidget {
+  final IconData icon;
   final String label, value;
-  final Color color;
-  final dynamic theme;
-  const _StatCard({
+  const _StatRow({
+    required this.icon,
     required this.label,
     required this.value,
-    required this.color,
-    required this.theme,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: theme.colors.surfacePrimary,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                color: color,
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: theme.colors.textSecondary, fontSize: 11),
-            ),
-          ],
+    return GroupRow(
+      leading: SizedBox(
+        width: 20,
+        child: Icon(icon, color: AppTheme.textSecondary, size: 18),
+      ),
+      title: label,
+      trailing: Text(
+        value,
+        style: AppTheme.text.body.copyWith(
+          color: AppTheme.textSecondary,
+          fontFeatures: _tabular,
         ),
       ),
     );
   }
 }
+
+int _levelFor(int streak) => StreakTier.forStreak(streak).index;

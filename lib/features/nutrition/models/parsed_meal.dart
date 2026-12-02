@@ -144,7 +144,7 @@ class ParsedMeal {
 
   bool get hasUnresolved => segments.any((s) => !s.isResolved);
 
-  /// True if any segment needs Gemini (and guests therefore see a lock).
+  /// True if any segment needs Gemini (locked until the user adds an AI key).
   bool get requiresAi => segments.any((s) => s.requiresAi);
 
   bool get isEmpty => segments.isEmpty;

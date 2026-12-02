@@ -5,18 +5,25 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:fitme/core/theme/managers/theme_manager.dart';
 import 'package:fitme/core/models/user_profile.dart';
 import 'package:fitme/features/dashboard/providers/user_provider.dart';
-import 'package:fitme/features/nutrition/models/food_item.dart';
 import 'package:fitme/features/nutrition/repositories/nutrition_repository.dart';
-import 'package:fitme/features/fitpoints/models/fitpoints_models.dart';
+import 'package:fitme/features/consistency/models/consistency_models.dart';
+import 'package:fitme/features/consistency/providers/consistency_provider.dart';
+import 'package:fitme/features/streak/screens/streak_screen.dart' show FitMe3DModel;
+import 'package:fitme/features/workout/repositories/workout_repository.dart';
+import 'package:fitme/core/theme/app_theme.dart';
+import 'package:fitme/core/widgets/grouped.dart';
 
 final wrappedDataProvider = FutureProvider<WrappedData>((ref) async {
   final profile = ref.read(userProfileProvider).value;
-  return WrappedData.calculate(profile);
+  // Same streak source as Home and the Streak page, so the model matches.
+  final snap = await ref.watch(consistencySnapshotProvider.future);
+  return WrappedData.calculate(
+    profile,
+    currentStreak: snap.currentStreak,
+    longestStreak: snap.longestStreak,
+  );
 });
 
 class WrappedScreen extends ConsumerWidget {
@@ -25,48 +32,25 @@ class WrappedScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dataAsync = ref.watch(wrappedDataProvider);
-    final theme = ThemeManager.instance.activeTheme;
 
     return Scaffold(
-      backgroundColor: theme.colors.backgroundPrimary,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 12, 16, 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      Icons.arrow_back_rounded,
-                      color: theme.colors.textPrimary,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  Text(
-                    'FitMe Wrapped',
-                    style: TextStyle(
-                      color: theme.colors.textPrimary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: dataAsync.when(
-                loading: () => Center(
-                  child: CircularProgressIndicator(color: theme.colors.accent),
-                ),
-                error: (e, _) => Center(
-                  child: Text('$e', style: const TextStyle(color: Colors.red)),
-                ),
-                data: (data) => _WrappedContent(data: data),
-              ),
-            ),
-          ],
+      backgroundColor: AppTheme.background,
+      appBar: AppBar(title: const Text('FitMe Covered')),
+      body: dataAsync.when(
+        loading: () => Center(
+          child: CircularProgressIndicator(color: AppTheme.textSecondary),
         ),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(Space.s32),
+            child: Text(
+              '$e',
+              textAlign: TextAlign.center,
+              style: AppTheme.text.body.copyWith(color: AppTheme.error),
+            ),
+          ),
+        ),
+        data: (data) => _WrappedContent(data: data),
       ),
     );
   }
@@ -98,18 +82,18 @@ class _WrappedContentState extends State<_WrappedContent> {
       final bytes = byteData.buffer.asUint8List();
 
       final tempDir = await getTemporaryDirectory();
-      final file = await File('${tempDir.path}/fitme_wrapped.png').create();
+      final file = await File('${tempDir.path}/fitme_covered.png').create();
       await file.writeAsBytes(bytes);
 
       await Share.shareXFiles([
         XFile(file.path),
-      ], text: 'Check out my FitMe Wrapped! 💪🐦‍🔥 #FitMeWrapped');
+      ], text: 'My year on FitMe, covered. #FitMeCovered');
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to share: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: AppTheme.error,
           ),
         );
       }
@@ -120,49 +104,39 @@ class _WrappedContentState extends State<_WrappedContent> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeManager.instance.activeTheme;
-
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.only(
+        top: Space.s8,
+        bottom: MediaQuery.paddingOf(context).bottom + Space.s24,
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // ── Shareable card ───────────────────
-          RepaintBoundary(
-            key: _repaintKey,
-            child: _WrappedCard(data: widget.data, theme: theme),
-          ),
-
-          const SizedBox(height: 24),
-
-          // ── Share button ─────────────────────
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton.icon(
-              onPressed: _sharing ? null : _share,
-              icon: const Icon(Icons.share_rounded, size: 18),
-              label: const Text(
-                'Share My Wrapped',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.colors.accent,
-                foregroundColor: theme.colors.backgroundPrimary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                elevation: 0,
-              ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.page),
+            child: RepaintBoundary(
+              key: _repaintKey,
+              child: _WrappedCard(data: widget.data),
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.s24),
+
+          // ── Share button ─────────────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.page),
+            child: PrimaryButton(
+              label: 'Share My Covered',
+              icon: Icons.ios_share_outlined,
+              loading: _sharing,
+              onPressed: _share,
+            ),
+          ),
 
           // ── Detailed stats ───────────────────
-          _DetailedStats(data: widget.data, theme: theme),
-
-          const SizedBox(height: 40),
+          _DetailedStats(data: widget.data),
         ],
       ),
     );
@@ -174,156 +148,131 @@ class _WrappedContentState extends State<_WrappedContent> {
 // ─────────────────────────────────────────────
 class _WrappedCard extends StatelessWidget {
   final WrappedData data;
-  final dynamic theme;
-  const _WrappedCard({required this.data, required this.theme});
+  const _WrappedCard({required this.data});
 
   @override
   Widget build(BuildContext context) {
+    const tabular = [FontFeature.tabularFigures()];
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(28),
+      padding: const EdgeInsets.all(Space.s24),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0D1F1A), Color(0xFF0D0D0D)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: theme.colors.accent.withOpacity(0.3),
-          width: 1.5,
-        ),
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(Radii.xl),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'FitMe',
-                    style: TextStyle(
-                      color: theme.colors.accent,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 22,
-                      letterSpacing: 1,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('FitMe', style: AppTheme.text.heading),
+                    Text(
+                      'Covered ${data.periodLabel}',
+                      style: AppTheme.text.label,
                     ),
-                  ),
-                  Text(
-                    'Wrapped ${data.periodLabel}',
-                    style: TextStyle(
-                      color: theme.colors.textSecondary,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const Text('💪', style: TextStyle(fontSize: 32)),
+              Icon(
+                Icons.fitness_center_outlined,
+                color: AppTheme.textSecondary,
+                size: 28,
+              ),
             ],
           ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: Space.s24),
 
           // Name
           Text(
             data.name,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
-              fontSize: 28,
-            ),
+            style: AppTheme.text.stat.copyWith(fontWeight: FontWeights.bold),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Here\'s your journey',
-            style: TextStyle(
-              color: theme.colors.accent.withOpacity(0.8),
-              fontSize: 13,
-            ),
-          ),
+          const SizedBox(height: Space.s4),
+          Text('Here\'s your journey', style: AppTheme.text.bodySecondary),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: Space.s24),
 
           // Big stats
           Row(
             children: [
               _BigStat(
-                value: '${data.totalProtein}g',
+                value: '${formatCount(data.totalProtein)}g',
                 label: 'Protein\nConsumed',
-                color: Colors.blueAccent,
-                theme: theme,
+                color: AppTheme.proteinColor,
               ),
-              const SizedBox(width: 12),
               _BigStat(
-                value: '${data.daysLogged}',
+                value: formatCount(data.daysLogged),
                 label: 'Days\nLogged',
-                color: theme.colors.accent,
-                theme: theme,
+                color: AppTheme.textPrimary,
               ),
-              const SizedBox(width: 12),
               _BigStat(
                 value: '${data.longestStreak}d',
                 label: 'Longest\nStreak',
-                color: Colors.purpleAccent,
-                theme: theme,
+                color: AppTheme.textPrimary,
               ),
             ],
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: Space.s24),
 
-          // Dumbbell streak icon
+          // Streak model: a still render of the 3D dumbbell, so it is
+          // captured in the shared image exactly as it looks in the app.
           Center(
             child: Column(
               children: [
-                CustomPaint(
-                  size: const Size(160, 80),
-                  painter: _MiniDumbbellPainter(
+                SizedBox(
+                  width: 240,
+                  height: 120,
+                  child: FitMe3DModel(
                     level: data.dumbbellLevel,
-                    accentColor: theme.colors.accent,
+                    angleX: -0.2,
+                    angleY: -0.4,
+                    interactive: false,
+                    autoRotate: false,
+                    drawWireframe: false,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: Space.s4),
                 Text(
                   data.dumbbellLabel,
-                  style: TextStyle(
-                    color: theme.colors.accent,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                    letterSpacing: 1,
+                  style: AppTheme.text.label.copyWith(
+                    fontWeight: FontWeights.semibold,
                   ),
                 ),
               ],
             ),
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: Space.s20),
+          Container(height: 0.5, color: AppTheme.border),
+          const SizedBox(height: Space.s16),
 
           // Secondary stats row
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _SmallStat('${data.totalCalories}', 'kcal total', theme: theme),
-              _SmallStat('${data.workoutsCompleted}', 'workouts', theme: theme),
-              _SmallStat('${data.fitPoints}', 'FitPoints 🐦‍🔥', theme: theme),
-              _SmallStat('${data.macroGoalHits}', 'macro wins', theme: theme),
+              _SmallStat(formatCount(data.totalCalories), 'kcal total'),
+              _SmallStat(formatCount(data.workoutsCompleted), 'workouts'),
+              _SmallStat(formatCount(data.macroGoalHits), 'macro wins'),
             ],
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: Space.s20),
 
           // Footer
           Center(
             child: Text(
               'fitme.app',
-              style: TextStyle(
-                color: theme.colors.textSecondary,
-                fontSize: 11,
+              style: AppTheme.text.caption.copyWith(
                 letterSpacing: 1,
+                fontFeatures: tabular,
               ),
             ),
           ),
@@ -337,46 +286,28 @@ class _BigStat extends StatelessWidget {
   final String value;
   final String label;
   final Color color;
-  final dynamic theme;
   const _BigStat({
     required this.value,
     required this.label,
     required this.color,
-    required this.theme,
   });
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withOpacity(0.2)),
-        ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                color: color,
-                fontWeight: FontWeight.w900,
-                fontSize: 20,
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: AppTheme.text.heading.copyWith(
+              color: AppTheme.readable(color),
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: theme.colors.textSecondary,
-                fontSize: 10,
-                height: 1.3,
-              ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: Space.s4),
+          Text(label, style: AppTheme.text.caption.copyWith(height: 1.3)),
+        ],
       ),
     );
   }
@@ -385,8 +316,7 @@ class _BigStat extends StatelessWidget {
 class _SmallStat extends StatelessWidget {
   final String value;
   final String label;
-  final dynamic theme;
-  const _SmallStat(this.value, this.label, {required this.theme});
+  const _SmallStat(this.value, this.label);
 
   @override
   Widget build(BuildContext context) {
@@ -394,16 +324,11 @@ class _SmallStat extends StatelessWidget {
       children: [
         Text(
           value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w900,
-            fontSize: 16,
+          style: AppTheme.text.subheading.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
-        Text(
-          label,
-          style: TextStyle(color: theme.colors.textSecondary, fontSize: 10),
-        ),
+        Text(label, style: AppTheme.text.caption),
       ],
     );
   }
@@ -414,88 +339,54 @@ class _SmallStat extends StatelessWidget {
 // ─────────────────────────────────────────────
 class _DetailedStats extends StatelessWidget {
   final WrappedData data;
-  final dynamic theme;
-  const _DetailedStats({required this.data, required this.theme});
+  const _DetailedStats({required this.data});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: theme.colors.surfacePrimary,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Full Breakdown',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const GroupHeader('Full Breakdown'),
+        InsetGroup(
+          children: [
+            _Row('Total Protein', '${formatCount(data.totalProtein)}g', AppTheme.proteinColor),
+            _Row('Total Carbs', '${formatCount(data.totalCarbs)}g', AppTheme.carbsColor),
+            _Row('Total Fats', '${formatCount(data.totalFats)}g', AppTheme.fatsColor),
+            _Row(
+              'Total Calories',
+              '${formatCount(data.totalCalories)} kcal',
+              AppTheme.caloriesColor,
             ),
-          ),
-          const SizedBox(height: 16),
-          _Row(
-            'Total Protein',
-            '${data.totalProtein}g',
-            Colors.blueAccent,
-            theme: theme,
-          ),
-          _Row(
-            'Total Carbs',
-            '${data.totalCarbs}g',
-            Colors.orangeAccent,
-            theme: theme,
-          ),
-          _Row(
-            'Total Fats',
-            '${data.totalFats}g',
-            Colors.purpleAccent,
-            theme: theme,
-          ),
-          _Row(
-            'Total Calories',
-            '${data.totalCalories} kcal',
-            theme.colors.accent,
-            theme: theme,
-          ),
-          Divider(color: theme.colors.backgroundPrimary, height: 24),
-          _Row('Days Logged', '${data.daysLogged}', Colors.white, theme: theme),
-          _Row(
-            'Macro Goal Days Hit',
-            '${data.macroGoalHits}',
-            theme.colors.accent,
-            theme: theme,
-          ),
-          _Row(
-            'Longest Streak',
-            '${data.longestStreak} days',
-            theme.colors.accent,
-            theme: theme,
-          ),
-          _Row(
-            'Current Streak Level',
-            data.dumbbellLabel,
-            theme.colors.accent,
-            theme: theme,
-          ),
-          Divider(color: theme.colors.backgroundPrimary, height: 24),
-          _Row(
-            'Workouts Completed',
-            '${data.workoutsCompleted}',
-            Colors.white,
-            theme: theme,
-          ),
-          _Row(
-            'FitPoints Earned',
-            '${data.fitPoints} 🐦‍🔥',
-            theme.colors.accent,
-            theme: theme,
-          ),
-        ],
-      ),
+          ],
+        ),
+        const SizedBox(height: Space.s24),
+        InsetGroup(
+          children: [
+            _Row('Days Logged', formatCount(data.daysLogged), AppTheme.textSecondary),
+            _Row(
+              'Macro Goal Days Hit',
+              formatCount(data.macroGoalHits),
+              AppTheme.textSecondary,
+            ),
+            _Row(
+              'Longest Streak',
+              '${data.longestStreak} days',
+              AppTheme.textSecondary,
+            ),
+            _Row('Efficiency', data.dumbbellLabel, AppTheme.textSecondary),
+          ],
+        ),
+        const SizedBox(height: Space.s24),
+        InsetGroup(
+          children: [
+            _Row(
+              'Workouts Completed',
+              formatCount(data.workoutsCompleted),
+              AppTheme.textSecondary,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -504,76 +395,22 @@ class _Row extends StatelessWidget {
   final String label;
   final String value;
   final Color color;
-  final dynamic theme;
-  const _Row(this.label, this.value, this.color, {required this.theme});
+  const _Row(this.label, this.value, this.color);
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: TextStyle(color: theme.colors.textSecondary)),
-          Text(
-            value,
-            style: TextStyle(color: color, fontWeight: FontWeight.bold),
-          ),
-        ],
+    return GroupRow(
+      title: label,
+      trailing: Text(
+        value,
+        style: AppTheme.text.body.copyWith(
+          color: AppTheme.readable(color),
+          fontWeight: FontWeights.semibold,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
     );
   }
-}
-
-// ─────────────────────────────────────────────
-// MINI DUMBBELL PAINTER (for wrapped card)
-// ─────────────────────────────────────────────
-class _MiniDumbbellPainter extends CustomPainter {
-  final int level;
-  final Color accentColor;
-  _MiniDumbbellPainter({required this.level, required this.accentColor});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final color = accentColor;
-    final active = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    final dim = Paint()
-      ..color = color.withOpacity(0.15)
-      ..style = PaintingStyle.fill;
-    final bar = Paint()
-      ..color = color
-      ..strokeWidth = 6
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-
-    canvas.drawLine(Offset(cx - 60, cy), Offset(cx + 60, cy), bar);
-    _p(canvas, cx - 42, cy, 7, 24, active);
-    _p(canvas, cx + 42, cy, 7, 24, active);
-    _p(canvas, cx - 52, cy, 6, 20, level >= 1 ? active : dim);
-    _p(canvas, cx + 52, cy, 6, 20, level >= 1 ? active : dim);
-    _p(canvas, cx - 62, cy, 8, 28, level >= 2 ? active : dim);
-    _p(canvas, cx + 62, cy, 8, 28, level >= 2 ? active : dim);
-    _p(canvas, cx - 74, cy, 9, 36, level >= 3 ? active : dim);
-    _p(canvas, cx + 74, cy, 9, 36, level >= 3 ? active : dim);
-  }
-
-  void _p(Canvas c, double x, double cy, double w, double h, Paint p) {
-    c.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(x, cy), width: w, height: h),
-        const Radius.circular(2),
-      ),
-      p,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_MiniDumbbellPainter old) => old.level != level;
 }
 
 // ─────────────────────────────────────────────
@@ -590,7 +427,6 @@ class WrappedData {
   final int macroGoalHits;
   final int longestStreak;
   final int workoutsCompleted;
-  final int fitPoints;
   final int dumbbellLevel;
   final String dumbbellLabel;
 
@@ -605,79 +441,45 @@ class WrappedData {
     required this.macroGoalHits,
     required this.longestStreak,
     required this.workoutsCompleted,
-    required this.fitPoints,
     required this.dumbbellLevel,
     required this.dumbbellLabel,
   });
 
-  static Future<WrappedData> calculate(UserProfile? profile) async {
+  static Future<WrappedData> calculate(
+    UserProfile? profile, {
+    int? currentStreak,
+    int? longestStreak,
+  }) async {
     if (profile == null) return _empty();
 
-    final repo = NutritionRepository();
     final now = DateTime.now();
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final jan1 = DateTime(now.year);
+    final logs = await NutritionRepository().getLogsForRange(jan1, now);
+    final workouts =
+        (await WorkoutRepository().getWorkoutsForRange(jan1, now)).length;
 
     int totalPro = 0, totalCarbs = 0, totalFats = 0, totalCals = 0;
-    int daysLogged = 0, macroHits = 0;
-
-    for (int i = 0; i < 180; i++) {
-      final date = now.subtract(Duration(days: i));
-      final logs = await repo.getLogsForDate(FoodItem.dateFor(date));
-      if (logs.isEmpty) continue;
-
-      daysLogged++;
-      for (final l in logs) {
-        totalPro += l.protein;
-        totalCarbs += l.carbs;
-        totalFats += l.fats;
-        totalCals += l.calories;
-      }
-
-      final dayPro = logs.fold<int>(0, (s, l) => s + l.protein);
-      if (dayPro >= (profile.dynamicProtein * 0.85).round()) macroHits++;
+    final proteinByDay = <String, int>{};
+    for (final l in logs) {
+      totalPro += l.protein;
+      totalCarbs += l.carbs;
+      totalFats += l.fats;
+      totalCals += l.calories;
+      proteinByDay[l.dateString] = (proteinByDay[l.dateString] ?? 0) + l.protein;
     }
+    final daysLogged = proteinByDay.length;
+    final proteinTarget = (profile.dynamicProtein * 0.85).round();
+    final macroHits = proteinByDay.values.where((p) => p >= proteinTarget).length;
 
-    // Read Firestore extras
-    final doc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .get();
+    final streak = currentStreak ?? profile.currentStreak;
+    final longest = longestStreak ?? profile.longestStreak;
 
-    // Correct FitPoints retrieval from subcollection
-    final fpDoc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .collection('gamification')
-        .doc('fitpoints')
-        .get();
-
-    final data = doc.data() ?? {};
-    final fpData = fpDoc.data() ?? {};
-
-    final longest = data['longestStreak'] as int? ?? 0;
-    final points = (fpData['lifetimePoints'] as num?)?.toInt() ?? 0;
-    final workouts = data['workoutsCompleted'] as int? ?? 0;
-    final streak = data['currentStreak'] as int? ?? 0;
-
-    // Dumbbell level (mapped to StreakLevel)
-    int level = 0;
-    if (streak >= 180) {
-      level = 5;
-    } else if (streak >= 90) {
-      level = 4;
-    } else if (streak >= 45) {
-      level = 3;
-    } else if (streak >= 22) {
-      level = 2;
-    } else if (streak >= 8) {
-      level = 1;
-    }
-
-    final streakLevel = StreakLevel.values[level];
+    final streakLevel = StreakTier.forStreak(streak);
+    final level = streakLevel.index;
 
     return WrappedData(
       name: profile.name,
-      periodLabel: '6 Months',
+      periodLabel: '${DateTime.now().year}',
       totalProtein: totalPro,
       totalCarbs: totalCarbs,
       totalFats: totalFats,
@@ -686,15 +488,14 @@ class WrappedData {
       macroGoalHits: macroHits,
       longestStreak: longest,
       workoutsCompleted: workouts,
-      fitPoints: points,
       dumbbellLevel: level,
-      dumbbellLabel: streakLevel.displayName,
+      dumbbellLabel: streakLevel.streakLabel,
     );
   }
 
   static WrappedData _empty() => const WrappedData(
     name: '',
-    periodLabel: '6 Months',
+    periodLabel: '',
     totalProtein: 0,
     totalCarbs: 0,
     totalFats: 0,
@@ -703,7 +504,6 @@ class WrappedData {
     macroGoalHits: 0,
     longestStreak: 0,
     workoutsCompleted: 0,
-    fitPoints: 0,
     dumbbellLevel: 0,
     dumbbellLabel: 'Light Dumbbell',
   );

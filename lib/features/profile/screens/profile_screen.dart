@@ -1,16 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:fitme/core/theme/managers/theme_manager.dart';
 import 'package:fitme/core/models/user_profile.dart';
 import 'package:fitme/core/widgets/goal_pace_slider.dart';
 import 'package:fitme/features/dashboard/providers/user_provider.dart';
-import 'package:fitme/features/auth/providers/auth_provider.dart';
-import 'package:fitme/features/nutrition/services/local_nutrition_service.dart';
 import 'package:fitme/features/gamification/screens/wrapped_screen.dart';
-import 'package:fitme/features/fitpoints/services/fitpoints_service.dart';
-import 'package:fitme/features/fitpoints/models/fitpoints_models.dart';
+import 'package:fitme/core/theme/app_theme.dart';
+import 'package:fitme/core/widgets/grouped.dart';
+
+const _tabular = [FontFeature.tabularFigures()];
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -18,191 +17,195 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(userProfileProvider);
-    final theme = ThemeManager.instance.activeTheme;
 
     return Scaffold(
-      backgroundColor: theme.colors.backgroundPrimary,
+      backgroundColor: AppTheme.background,
       body: SafeArea(
+        bottom: false, // content scrolls under the floating tab bar
         child: profileAsync.when(
-          loading: () => Center(
-            child: CircularProgressIndicator(color: theme.colors.accent),
-          ),
+          loading: () =>
+              Center(child: CircularProgressIndicator(color: AppTheme.accent)),
           error: (e, _) => Center(
-            child: Text('$e', style: const TextStyle(color: Colors.red)),
+            child: Text(
+              '$e',
+              style: AppTheme.text.body.copyWith(color: AppTheme.error),
+            ),
           ),
           data: (profile) {
             if (profile == null) return const SizedBox();
-            return SingleChildScrollView(
+            final toGo = (profile.goalWeight - profile.weight).abs();
+            final isLosing = profile.goalWeight < profile.weight;
+            final linkColor = AppTheme.isLight
+                ? AppTheme.accentDark
+                : AppTheme.accent;
+
+            return ListView(
               physics: const BouncingScrollPhysics(),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.paddingOf(context).bottom + Space.s24,
+              ),
+              children: [
+                const LargeTitle('Profile'),
+                const SizedBox(height: Space.s8),
+                _AccountCard(profile: profile),
+
+                // ── Personal details ──────────────────────────────────
+                const GroupHeader('Personal Details'),
+                InsetGroup(
+                  separatorIndent: IconTile.separatorIndent,
                   children: [
-                    Text(
-                      'Profile',
-                      style: TextStyle(
-                        color: theme.colors.textPrimary,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 26,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    _AccountCard(profile: profile, theme: theme),
-                    const SizedBox(height: 20),
-                    _StatsRow(profile: profile, theme: theme),
-                    const SizedBox(height: 24),
-                    _SectionHeader('Personal Details', theme: theme),
-                    const SizedBox(height: 12),
-                    _DetailTile(
-                      icon: Icons.cake_rounded,
+                    _DetailRow(
+                      icon: Icons.cake_outlined,
+                      color: TileColors.pink,
                       label: 'Age',
                       value: '${profile.age} years',
-                      theme: theme,
                     ),
-                    _DetailTile(
+                    _DetailRow(
                       icon: Icons.height_rounded,
+                      color: TileColors.teal,
                       label: 'Height',
                       value: '${profile.height.toStringAsFixed(0)} cm',
-                      theme: theme,
                     ),
-                    _DetailTile(
-                      icon: Icons.monitor_weight_rounded,
+                    _DetailRow(
+                      icon: Icons.monitor_weight_outlined,
+                      color: TileColors.indigo,
                       label: 'Current Weight',
                       value: '${profile.weight} kg',
-                      theme: theme,
                     ),
-                    _DetailTile(
-                      icon: Icons.flag_rounded,
+                    _DetailRow(
+                      icon: Icons.flag_outlined,
+                      color: TileColors.green,
                       label: 'Goal Weight',
                       value: '${profile.goalWeight} kg',
-                      theme: theme,
                     ),
-                    _DetailTile(
-                      icon: Icons.directions_run_rounded,
+                    _DetailRow(
+                      icon: isLosing
+                          ? Icons.trending_down_rounded
+                          : Icons.trending_up_rounded,
+                      color: TileColors.orange,
+                      label: 'Weight to Goal',
+                      value:
+                          '${toGo.toStringAsFixed(1)} kg ${isLosing ? 'to lose' : 'to gain'}',
+                    ),
+                    _DetailRow(
+                      icon: Icons.directions_run_outlined,
+                      color: TileColors.yellow,
                       label: 'Activity Level',
                       value: _activityLabel(profile.activityLevel),
-                      theme: theme,
                     ),
-                    _DetailTile(
-                      icon: Icons.restaurant_rounded,
+                    _DetailRow(
+                      icon: Icons.restaurant_outlined,
+                      color: TileColors.red,
                       label: 'Diet Type',
                       value: _capitalize(profile.dietType),
-                      theme: theme,
                     ),
-                    _DetailTile(
-                      icon: Icons.fitness_center_rounded,
+                    _DetailRow(
+                      icon: Icons.fitness_center_outlined,
+                      color: TileColors.blue,
                       label: 'App Use',
                       value: _appUseLabel(profile.appUse),
-                      theme: theme,
                     ),
-                    const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        _SectionHeader('Daily Macro Goals', theme: theme),
-                        TextButton.icon(
-                          onPressed: () =>
-                              _showEditGoals(context, profile, ref),
-                          icon: Icon(
-                            Icons.tune_rounded,
-                            size: 15,
-                            color: theme.colors.accent,
-                          ),
-                          label: Text(
-                            'Edit Goals',
-                            style: TextStyle(
-                              color: theme.colors.accent,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
+                  ],
+                ),
+
+                // ── Daily goals ───────────────────────────────────────
+                GroupHeader(
+                  'Daily goals',
+                  trailing: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _showEditGoals(context, profile, ref),
+                    child: Text(
+                      'Edit',
+                      style: AppTheme.text.label.copyWith(
+                        color: linkColor,
+                        fontWeight: FontWeights.semibold,
+                      ),
+                    ),
+                  ),
+                ),
+                InsetGroup(
+                  separatorIndent: Space.s16 + 8 + Space.s12,
+                  children: [
+                    _GoalRow(
+                      label: 'Calories',
+                      value: '${formatCount(profile.dynamicCalories)} kcal',
+                      color: AppTheme.textPrimary,
+                    ),
+                    _GoalRow(
+                      label: 'Protein',
+                      value: '${profile.dynamicProtein} g',
+                      color: AppTheme.proteinColor,
+                    ),
+                    _GoalRow(
+                      label: 'Carbs',
+                      value: '${profile.dynamicCarbs} g',
+                      color: AppTheme.carbsColor,
+                    ),
+                    _GoalRow(
+                      label: 'Fats',
+                      value: '${profile.dynamicFats} g',
+                      color: AppTheme.fatsColor,
+                    ),
+                  ],
+                ),
+
+                // ── Mantra ────────────────────────────────────────────
+                if (profile.mantra.isNotEmpty) ...[
+                  const GroupHeader('Your Mantra'),
+                  InsetGroup(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s16,
+                          vertical: Space.s12,
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Text(
+                            '"${profile.mantra}"',
+                            style: AppTheme.text.body.copyWith(
+                              fontStyle: FontStyle.italic,
                             ),
                           ),
-                          style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    _MacroGoalRow(profile: profile, theme: theme),
-                    const SizedBox(height: 24),
-                    if (profile.mantra.isNotEmpty) ...[
-                      _SectionHeader('Your Mantra', theme: theme),
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: theme.colors.accent.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: theme.colors.accent.withOpacity(0.3),
-                          ),
-                        ),
-                        child: Text(
-                          '"${profile.mantra}"',
-                          style: TextStyle(
-                            color: theme.colors.textPrimary,
-                            fontSize: 15,
-                            fontStyle: FontStyle.italic,
-                          ),
                         ),
                       ),
-                      const SizedBox(height: 24),
                     ],
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _showEditSheet(context, profile, ref),
-                        icon: const Icon(Icons.edit_rounded, size: 18),
-                        label: const Text(
-                          'Edit Profile',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: theme.colors.surfacePrimary,
-                          foregroundColor: theme.colors.textPrimary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          elevation: 0,
-                        ),
+                  ),
+                ],
+
+                // ── Actions ───────────────────────────────────────────
+                const SizedBox(height: Space.s24),
+                InsetGroup(
+                  separatorIndent: IconTile.separatorIndent,
+                  children: [
+                    GroupRow(
+                      leading: const IconTile(
+                        Icons.edit_outlined,
+                        TileColors.blue,
                       ),
+                      title: 'Edit Profile',
+                      chevron: true,
+                      onTap: () => _showEditSheet(context, profile, ref),
                     ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: OutlinedButton.icon(
-                        onPressed: () => Navigator.push(
+                    if (kDebugMode)
+                      GroupRow(
+                        leading: const IconTile(
+                          Icons.auto_awesome_mosaic_outlined,
+                          TileColors.purple,
+                        ),
+                        title: 'Debug: Show My Covered',
+                        chevron: true,
+                        onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (_) =>
                                 const Scaffold(body: WrappedScreen()),
                           ),
                         ),
-                        icon: const Icon(
-                          Icons.auto_awesome_mosaic_rounded,
-                          size: 18,
-                        ),
-                        label: const Text(
-                          'Debug: Show My Wrapped',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: theme.colors.accent,
-                          side: BorderSide(color: theme.colors.accent),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    _MigrateFitPointsTile(theme: theme),
-                    const SizedBox(height: 40),
                   ],
                 ),
-              ),
+              ],
             );
           },
         ),
@@ -215,12 +218,11 @@ class ProfileScreen extends ConsumerWidget {
     UserProfile profile,
     WidgetRef ref,
   ) {
-    final theme = ThemeManager.instance.activeTheme;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _EditGoalsSheet(profile: profile, ref: ref, theme: theme),
+      builder: (_) => _EditGoalsSheet(profile: profile, ref: ref),
     );
   }
 
@@ -229,13 +231,11 @@ class ProfileScreen extends ConsumerWidget {
     UserProfile profile,
     WidgetRef ref,
   ) {
-    final theme = ThemeManager.instance.activeTheme;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) =>
-          _EditProfileSheet(profile: profile, ref: ref, theme: theme),
+      builder: (_) => _EditProfileSheet(profile: profile, ref: ref),
     );
   }
 
@@ -264,419 +264,202 @@ class ProfileScreen extends ConsumerWidget {
 }
 
 // ─────────────────────────────────────────────
-// MANUAL MIGRATION TILE
-// ─────────────────────────────────────────────
-class _MigrateFitPointsTile extends ConsumerStatefulWidget {
-  final dynamic theme;
-  const _MigrateFitPointsTile({required this.theme});
-
-  @override
-  ConsumerState<_MigrateFitPointsTile> createState() =>
-      _MigrateFitPointsTileState();
-}
-
-class _MigrateFitPointsTileState extends ConsumerState<_MigrateFitPointsTile> {
-  FitPointsRecord? _detectedGuestRecord;
-  bool _migrating = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _check();
-  }
-
-  Future<void> _check() async {
-    final data = await LocalNutritionService.getFitPointsRecord();
-    if (mounted) {
-      setState(() {
-        _detectedGuestRecord = data != null
-            ? FitPointsRecord.fromJson(data)
-            : null;
-      });
-    }
-  }
-
-  Future<void> _doMigrate() async {
-    final user = ref.read(authNotifierProvider).value;
-    if (user == null || _detectedGuestRecord == null) return;
-
-    setState(() => _migrating = true);
-    try {
-      final fpService = FitPointsService();
-      final accountFP = await fpService.getRecord(user.uid, false);
-
-      final merged = fpService.migrateGuestToAccount(
-        guestRecord: _detectedGuestRecord!,
-        accountRecord: accountFP,
-      );
-
-      await fpService.saveRecord(merged);
-      await LocalNutritionService.clearAll();
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Merged ${_detectedGuestRecord!.lifetimePoints.toInt()} FP into your account!',
-            ),
-          ),
-        );
-      }
-      await _check();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Recovery failed: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _migrating = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_detectedGuestRecord == null || ref.watch(isGuestProvider))
-      return const SizedBox();
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: widget.theme.colors.accent.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: widget.theme.colors.accent.withOpacity(0.3)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Icon(Icons.stars_rounded, color: widget.theme.colors.accent),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Found ${_detectedGuestRecord!.lifetimePoints.toInt()} un-synced FitPoints from your guest session.',
-                  style: TextStyle(
-                    color: widget.theme.colors.textPrimary,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _migrating ? null : _doMigrate,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: widget.theme.colors.accent,
-                foregroundColor: Colors.black,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: _migrating
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.black,
-                      ),
-                    )
-                  : const Text('Sync FitPoints Now'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
 // ACCOUNT CARD
 // ─────────────────────────────────────────────
 class _AccountCard extends StatelessWidget {
   final UserProfile profile;
-  final dynamic theme;
-  const _AccountCard({required this.profile, required this.theme});
+  const _AccountCard({required this.profile});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: theme.colors.surfacePrimary,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: theme.colors.accent.withOpacity(0.2),
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              profile.name.isNotEmpty ? profile.name[0].toUpperCase() : '?',
-              style: TextStyle(
-                color: theme.colors.accent,
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  profile.name,
-                  style: TextStyle(
-                    color: theme.colors.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'BMI: ${profile.bmi.toStringAsFixed(1)} • ${profile.bmiCategory}',
-                  style: TextStyle(
-                    color: theme.colors.textSecondary,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Anonymous Account',
-                  style: TextStyle(
-                    color: theme.colors.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-// STATS ROW
-// ─────────────────────────────────────────────
-class _StatsRow extends StatelessWidget {
-  final UserProfile profile;
-  final dynamic theme;
-  const _StatsRow({required this.profile, required this.theme});
-
-  @override
-  Widget build(BuildContext context) {
-    final toGo = (profile.goalWeight - profile.weight).abs();
-    final isLosing = profile.goalWeight < profile.weight;
-
-    return Row(
+    return InsetGroup(
       children: [
-        _StatTile(
-          label: isLosing ? 'To Lose' : 'To Gain',
-          value: '${toGo.toStringAsFixed(1)} kg',
-          color: theme.colors.accent,
-          theme: theme,
-        ),
-        const SizedBox(width: 12),
-        _StatTile(
-          label: 'Daily Calories',
-          value: '${profile.dynamicCalories}',
-          color: Colors.orangeAccent,
-          theme: theme,
-        ),
-        const SizedBox(width: 12),
-        _StatTile(
-          label: 'Protein Goal',
-          value: '${profile.dynamicProtein}g',
-          color: Colors.blueAccent,
-          theme: theme,
-        ),
-      ],
-    );
-  }
-}
-
-class _StatTile extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  final dynamic theme;
-  const _StatTile({
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.theme,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: theme.colors.surfacePrimary,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                color: color,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(color: theme.colors.textSecondary, fontSize: 11),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-// MACRO GOAL ROW
-// ─────────────────────────────────────────────
-class _MacroGoalRow extends StatelessWidget {
-  final UserProfile profile;
-  final dynamic theme;
-  const _MacroGoalRow({required this.profile, required this.theme});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        _MacroTile(
-          'Protein',
-          '${profile.dynamicProtein}g',
-          Colors.blueAccent,
-          theme,
-        ),
-        const SizedBox(width: 10),
-        _MacroTile(
-          'Carbs',
-          '${profile.dynamicCarbs}g',
-          Colors.orangeAccent,
-          theme,
-        ),
-        const SizedBox(width: 10),
-        _MacroTile(
-          'Fats',
-          '${profile.dynamicFats}g',
-          Colors.purpleAccent,
-          theme,
-        ),
-        const SizedBox(width: 10),
-        _MacroTile(
-          'Calories',
-          '${profile.dynamicCalories}',
-          theme.colors.accent,
-          theme,
-        ),
-      ],
-    );
-  }
-}
-
-class _MacroTile extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  final dynamic theme;
-  final VoidCallback? onTap;
-  const _MacroTile(this.label, this.value, this.color, this.theme, {this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color.withOpacity(0.2)),
-          ),
-          child: Column(
+        Padding(
+          padding: const EdgeInsets.all(Space.s16),
+          child: Row(
             children: [
-              Text(
-                value,
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 14,
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceSecondary,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  profile.name.isNotEmpty ? profile.name[0].toUpperCase() : '?',
+                  style: AppTheme.text.heading.copyWith(
+                    color: AppTheme.textSecondary,
+                    fontWeight: FontWeights.semibold,
+                  ),
                 ),
               ),
-              Text(
-                label,
-                style: TextStyle(
-                  color: theme.colors.textSecondary,
-                  fontSize: 10,
+              const SizedBox(width: Space.s16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(profile.name, style: AppTheme.text.subheading),
+                    const SizedBox(height: Space.s2),
+                    Text(
+                      'BMI ${profile.bmi.toStringAsFixed(1)} · ${profile.bmiCategory}',
+                      style: AppTheme.text.bodySecondary.copyWith(
+                        fontFeatures: _tabular,
+                      ),
+                    ),
+                    const SizedBox(height: Space.s2),
+                    Text(
+                      'Data stays on this phone',
+                      style: AppTheme.text.label,
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// ROWS
+// ─────────────────────────────────────────────
+class _DetailRow extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String value;
+  const _DetailRow({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GroupRow(
+      leading: IconTile(icon, color),
+      title: label,
+      trailing: Text(
+        value,
+        style: AppTheme.text.body.copyWith(
+          color: AppTheme.textSecondary,
+          fontFeatures: _tabular,
+        ),
+      ),
+    );
+  }
+}
+
+class _GoalRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+  const _GoalRow({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GroupRow(
+      leading: Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      title: label,
+      trailing: Text(
+        value,
+        style: AppTheme.text.body.copyWith(
+          color: AppTheme.textSecondary,
+          fontFeatures: _tabular,
+        ),
       ),
     );
   }
 }
 
 // ─────────────────────────────────────────────
-// DETAIL TILE
+// SHEET CHROME
 // ─────────────────────────────────────────────
-class _DetailTile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final dynamic theme;
-  const _DetailTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.theme,
+class _SheetScaffold extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final List<Widget> children;
+  final Widget button;
+  const _SheetScaffold({
+    required this.title,
+    this.subtitle,
+    required this.children,
+    required this.button,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: theme.colors.surfacePrimary,
-        borderRadius: BorderRadius.circular(12),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.92,
       ),
-      child: Row(
-        children: [
-          Icon(icon, color: theme.colors.textSecondary, size: 18),
-          const SizedBox(width: 12),
-          Text(label, style: TextStyle(color: theme.colors.textSecondary)),
-          const Spacer(),
-          Text(
-            value,
-            style: TextStyle(
-              color: theme.colors.textPrimary,
-              fontWeight: FontWeight.bold,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      decoration: BoxDecoration(
+        color: AppTheme.background,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(Radii.xxl),
+        ),
+      ),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: safeBottom + Space.s16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: Space.s8),
+            Center(
+              child: Container(
+                width: 36,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: AppTheme.textDisabled,
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                ),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: Space.s16),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Space.page + Space.s4,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: AppTheme.text.heading),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: Space.s4),
+                    Text(
+                      subtitle!,
+                      style: AppTheme.text.bodySecondary.copyWith(
+                        fontFeatures: _tabular,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            ...children,
+            const SizedBox(height: Space.s24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.page),
+              child: button,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -688,12 +471,7 @@ class _DetailTile extends StatelessWidget {
 class _EditProfileSheet extends StatefulWidget {
   final UserProfile profile;
   final WidgetRef ref;
-  final dynamic theme;
-  const _EditProfileSheet({
-    required this.profile,
-    required this.ref,
-    required this.theme,
-  });
+  const _EditProfileSheet({required this.profile, required this.ref});
 
   @override
   State<_EditProfileSheet> createState() => _EditProfileSheetState();
@@ -757,107 +535,72 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
       mantra: _mantraCtrl.text.trim(),
     );
 
-    final isGuest = widget.ref.read(isGuestProvider);
-    if (isGuest) {
-      await LocalNutritionService.saveProfile(updated);
-    } else {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(widget.profile.uid)
-          .update(updated.toMap());
-    }
-    widget.ref.invalidate(userProfileProvider);
+    await ProfileRepository.save(updated);
     if (mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 24),
-      decoration: BoxDecoration(
-        color: widget.theme.colors.backgroundPrimary,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    return _SheetScaffold(
+      title: 'Edit Profile',
+      button: PrimaryButton(
+        label: 'Save Changes',
+        loading: _saving,
+        onPressed: _save,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const GroupHeader('About you'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.page),
+          child: Column(
+            children: [
+              _EditField(label: 'Name', controller: _nameCtrl, numeric: false),
+              const SizedBox(height: Space.s12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _EditField(label: 'Age', controller: _ageCtrl),
+                  ),
+                  const SizedBox(width: Space.s12),
+                  Expanded(
+                    child: _EditField(
+                      label: 'Height (cm)',
+                      controller: _heightCtrl,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.s12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _EditField(
+                      label: 'Current Weight (kg)',
+                      controller: _weightCtrl,
+                    ),
+                  ),
+                  const SizedBox(width: Space.s12),
+                  Expanded(
+                    child: _EditField(
+                      label: 'Goal Weight (kg)',
+                      controller: _goalWeightCtrl,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.s12),
+              _EditField(
+                label: 'Your Mantra',
+                controller: _mantraCtrl,
+                numeric: false,
+              ),
+            ],
+          ),
+        ),
+        const GroupHeader('Preferences'),
+        InsetGroup(
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: widget.theme.colors.surfacePrimary,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Edit Profile',
-              style: TextStyle(
-                color: widget.theme.colors.textPrimary,
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-              ),
-            ),
-            const SizedBox(height: 20),
-            _EditField(
-              label: 'Name',
-              controller: _nameCtrl,
-              numeric: false,
-              theme: widget.theme,
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _EditField(
-                    label: 'Age',
-                    controller: _ageCtrl,
-                    theme: widget.theme,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _EditField(
-                    label: 'Height (cm)',
-                    controller: _heightCtrl,
-                    theme: widget.theme,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _EditField(
-                    label: 'Current Weight (kg)',
-                    controller: _weightCtrl,
-                    theme: widget.theme,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _EditField(
-                    label: 'Goal Weight (kg)',
-                    controller: _goalWeightCtrl,
-                    theme: widget.theme,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _EditField(
-              label: 'Your Mantra',
-              controller: _mantraCtrl,
-              numeric: false,
-              theme: widget.theme,
-            ),
-            const SizedBox(height: 14),
-            _DropdownField(
+            _DropdownRow(
               label: 'Gender',
               value: _gender,
               items: const [
@@ -865,10 +608,8 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                 DropdownMenuItem(value: 'female', child: Text('Female')),
               ],
               onChanged: (v) => setState(() => _gender = v!),
-              theme: widget.theme,
             ),
-            const SizedBox(height: 14),
-            _DropdownField(
+            _DropdownRow(
               label: 'Activity Level',
               value: _activityLevel,
               items: const [
@@ -879,10 +620,8 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                 DropdownMenuItem(value: 'athlete', child: Text('Athlete')),
               ],
               onChanged: (v) => setState(() => _activityLevel = v!),
-              theme: widget.theme,
             ),
-            const SizedBox(height: 14),
-            _DropdownField(
+            _DropdownRow(
               label: 'Diet Type',
               value: _dietType,
               items: const [
@@ -891,10 +630,8 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                 DropdownMenuItem(value: 'vegan', child: Text('Vegan')),
               ],
               onChanged: (v) => setState(() => _dietType = v!),
-              theme: widget.theme,
             ),
-            const SizedBox(height: 14),
-            _DropdownField(
+            _DropdownRow(
               label: 'App Use',
               value: _appUse,
               items: const [
@@ -903,39 +640,10 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                 DropdownMenuItem(value: 'gym', child: Text('Gym Only')),
               ],
               onChanged: (v) => setState(() => _appUse = v!),
-              theme: widget.theme,
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: widget.theme.colors.accent,
-                  foregroundColor: widget.theme.colors.backgroundPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  elevation: 0,
-                ),
-                child: _saving
-                    ? CircularProgressIndicator(
-                        color: widget.theme.colors.backgroundPrimary,
-                        strokeWidth: 2,
-                      )
-                    : const Text(
-                        'Save Changes',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-              ),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
@@ -944,130 +652,114 @@ class _EditField extends StatelessWidget {
   final String label;
   final TextEditingController controller;
   final bool numeric;
-  final dynamic theme;
   const _EditField({
     required this.label,
     required this.controller,
     this.numeric = true,
-    required this.theme,
   });
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
-      style: TextStyle(color: theme.colors.textPrimary),
+      style: AppTheme.text.body.copyWith(
+        fontFeatures: numeric ? _tabular : null,
+      ),
       keyboardType: numeric
           ? const TextInputType.numberWithOptions(decimal: true)
           : TextInputType.text,
       inputFormatters: numeric
           ? [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))]
           : null,
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(color: theme.colors.textSecondary),
-        filled: true,
-        fillColor: theme.colors.surfacePrimary,
-        // Issue 2: proper contentPadding so label + value don't overlap/clip
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 18,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: theme.colors.accent, width: 1.5),
-        ),
-      ),
+      decoration: _fieldDecoration(label),
     );
   }
 }
 
-// ─────────────────────────────────────────────
-// SECTION HEADER
-// ─────────────────────────────────────────────
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  final dynamic theme;
-  const _SectionHeader(this.title, {required this.theme});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: TextStyle(
-        color: theme.colors.textPrimary,
-        fontWeight: FontWeight.w900,
-        fontSize: 16,
-      ),
-    );
-  }
+InputDecoration _fieldDecoration(String label, {String? suffix}) {
+  return InputDecoration(
+    labelText: label,
+    labelStyle: AppTheme.text.bodySecondary,
+    suffixText: suffix,
+    suffixStyle: AppTheme.text.bodySecondary,
+    filled: true,
+    fillColor: AppTheme.surface,
+    // Explicit padding so label + value don't overlap/clip.
+    contentPadding: const EdgeInsets.symmetric(
+      horizontal: Space.s16,
+      vertical: Space.s16,
+    ),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(Radii.md),
+      borderSide: BorderSide.none,
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(Radii.md),
+      borderSide: BorderSide.none,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(Radii.md),
+      borderSide: BorderSide(color: AppTheme.accent, width: 1.5),
+    ),
+  );
 }
 
-class _DropdownField extends StatelessWidget {
+/// Grouped row with an inline dropdown as its trailing value.
+class _DropdownRow extends StatelessWidget {
   final String label;
   final String value;
   final List<DropdownMenuItem<String>> items;
   final ValueChanged<String?> onChanged;
-  final dynamic theme;
 
-  const _DropdownField({
+  const _DropdownRow({
     required this.label,
     required this.value,
     required this.items,
     required this.onChanged,
-    required this.theme,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(color: theme.colors.textSecondary, fontSize: 13),
-        ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          initialValue: value,
-          dropdownColor: theme.colors.surfacePrimary,
-          style: TextStyle(color: theme.colors.textPrimary),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: theme.colors.surfacePrimary,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 18,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
+    return Padding(
+      padding: const EdgeInsets.only(left: Space.s16, right: Space.s8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: AppTheme.text.body.copyWith(
+                fontWeight: FontWeights.medium,
+              ),
             ),
           ),
-          items: items,
-          onChanged: onChanged,
-        ),
-      ],
+          DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: value,
+              items: items,
+              onChanged: onChanged,
+              dropdownColor: AppTheme.surface,
+              borderRadius: BorderRadius.circular(Radii.md),
+              style: AppTheme.text.body.copyWith(color: AppTheme.textSecondary),
+              icon: Icon(
+                Icons.unfold_more_rounded,
+                color: AppTheme.textDisabled,
+                size: 18,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
 // ─────────────────────────────────────────────
-// EDIT GOALS SHEET  — Issue 2: Target Cal field fixed
+// EDIT GOALS SHEET
 // ─────────────────────────────────────────────
 class _EditGoalsSheet extends StatefulWidget {
   final UserProfile profile;
   final WidgetRef ref;
-  final dynamic theme;
-  const _EditGoalsSheet({
-    required this.profile,
-    required this.ref,
-    required this.theme,
-  });
+  const _EditGoalsSheet({required this.profile, required this.ref});
 
   @override
   State<_EditGoalsSheet> createState() => _EditGoalsSheetState();
@@ -1086,6 +778,10 @@ class _EditGoalsSheetState extends State<_EditGoalsSheet>
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: 2, vsync: this);
+    // Keep the segmented control in sync when the user swipes the pages.
+    _tabCtrl.addListener(() {
+      if (mounted) setState(() {});
+    });
     _pace = widget.profile.goalPace;
     _manualCals = widget.profile.dynamicCalories;
     _paceCals = widget.profile.dynamicCalories;
@@ -1124,268 +820,194 @@ class _EditGoalsSheetState extends State<_EditGoalsSheet>
     final finalCals = _tabCtrl.index == 0 ? _manualCals : _paceCals;
     final m = _computeMacros(finalCals);
 
-    final isGuest = widget.ref.read(isGuestProvider);
-    if (isGuest) {
-      final updated = widget.profile.copyWith(
-        dynamicCalories: m['calories'],
-        dynamicProtein: m['protein'],
-        dynamicCarbs: m['carbs'],
-        dynamicFats: m['fats'],
-        goalPace: _pace,
-      );
-      await LocalNutritionService.saveProfile(updated);
-    } else {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(widget.profile.uid)
-          .update({
-            'dynamicCalories': m['calories'],
-            'dynamicProtein': m['protein'],
-            'dynamicCarbs': m['carbs'],
-            'dynamicFats': m['fats'],
-            'goalPace': _pace,
-          });
-    }
-    widget.ref.invalidate(userProfileProvider);
+    // Must update the base goals too, or the re-balancer reverts the edit.
+    final updated = widget.profile.withGoals(
+      calories: m['calories']!,
+      protein: m['protein']!,
+      carbs: m['carbs']!,
+      fats: m['fats']!,
+      goalPace: _pace,
+    );
+    await ProfileRepository.save(updated);
     if (mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final p = widget.profile;
 
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 24),
-      decoration: BoxDecoration(
-        color: widget.theme.colors.backgroundPrimary,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    return _SheetScaffold(
+      title: 'Edit Goals',
+      subtitle:
+          '${UserProfile.paceLabel(p.goalPace)} pace · ${formatCount(p.dynamicCalories)} kcal/day',
+      button: PrimaryButton(
+        label: 'Save Goals',
+        loading: _saving,
+        onPressed: _save,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: widget.theme.colors.surfacePrimary,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Edit Goals',
-              style: TextStyle(
-                color: widget.theme.colors.textPrimary,
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${UserProfile.paceLabel(p.goalPace)} pace  •  ${p.dynamicCalories} kcal/day',
-              style: TextStyle(
-                color: widget.theme.colors.textSecondary,
-                fontSize: 13,
-              ),
-            ),
-            const SizedBox(height: 16),
-            TabBar(
-              controller: _tabCtrl,
-              indicatorColor: widget.theme.colors.accent,
-              indicatorWeight: 2,
-              dividerColor: Colors.transparent,
-              labelColor: widget.theme.colors.accent,
-              unselectedLabelColor: widget.theme.colors.textSecondary,
-              labelStyle: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-              ),
-              tabs: const [
-                Tab(text: 'Manual'),
-                Tab(text: 'By Pace'),
-              ],
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              height: 320,
-              child: TabBarView(
-                controller: _tabCtrl,
-                children: [
-                  // ── Manual tab ────────────────────────────────────────
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 16),
-                      // Issue 2: Fixed Target Cal field — proper height & padding
-                      TextField(
-                        controller: _calsCtrl,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        style: TextStyle(
-                          color: widget.theme.colors.textPrimary,
-                          fontSize: 16,
-                        ),
-                        decoration: InputDecoration(
-                          labelText: 'Target Calories',
-                          suffixText: 'kcal/day',
-                          suffixStyle: TextStyle(
-                            color: widget.theme.colors.textSecondary,
-                          ),
-                          labelStyle: TextStyle(
-                            color: widget.theme.colors.textSecondary,
-                          ),
-                          filled: true,
-                          fillColor: widget.theme.colors.surfacePrimary,
-                          // Key fix: explicit contentPadding keeps text vertically
-                          // centered and prevents the label from being clipped
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 20,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: widget.theme.colors.accent,
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                        onChanged: (v) => setState(
-                          () => _manualCals = int.tryParse(v) ?? _manualCals,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      if (_manualCals > 0) ...[
-                        Text(
-                          'Auto macro split:',
-                          style: TextStyle(
-                            color: widget.theme.colors.textSecondary,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Builder(
-                          builder: (_) {
-                            final m = _computeMacros(_manualCals);
-                            return Row(
-                              children: [
-                                _GoalChip(
-                                  'Protein',
-                                  '${m['protein']}g',
-                                  Colors.blueAccent,
-                                  widget.theme,
-                                ),
-                                const SizedBox(width: 8),
-                                _GoalChip(
-                                  'Carbs',
-                                  '${m['carbs']}g',
-                                  Colors.orangeAccent,
-                                  widget.theme,
-                                ),
-                                const SizedBox(width: 8),
-                                _GoalChip(
-                                  'Fats',
-                                  '${m['fats']}g',
-                                  Colors.purpleAccent,
-                                  widget.theme,
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-
-                  // ── Pace tab ──────────────────────────────────────────
-                  GoalPaceSlider(
-                    weight: p.weight,
-                    goalWeight: p.goalWeight,
-                    tdee: p.tdee,
-                    initialPace: _pace,
-                    onPaceChanged: (pace) => setState(() => _pace = pace),
-                    onCaloriesChanged: (cals) =>
-                        setState(() => _paceCals = cals),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: widget.theme.colors.accent,
-                  foregroundColor: widget.theme.colors.backgroundPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  elevation: 0,
-                ),
-                child: _saving
-                    ? CircularProgressIndicator(
-                        color: widget.theme.colors.backgroundPrimary,
-                        strokeWidth: 2,
-                      )
-                    : const Text(
-                        'Save Goals',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-              ),
-            ),
-          ],
+      children: [
+        const SizedBox(height: Space.s16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.page),
+          child: _SegmentedControl(
+            labels: const ['Manual', 'By Pace'],
+            selected: _tabCtrl.index,
+            onChanged: (i) => _tabCtrl.animateTo(i),
+          ),
         ),
-      ),
+        const SizedBox(height: Space.s16),
+        SizedBox(
+          height: 320,
+          child: TabBarView(
+            controller: _tabCtrl,
+            children: [
+              // ── Manual tab ────────────────────────────────────────
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: _calsCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      style: AppTheme.text.body.copyWith(
+                        fontSize: TypeScale.title,
+                        fontFeatures: _tabular,
+                      ),
+                      decoration: _fieldDecoration(
+                        'Target Calories',
+                        suffix: 'kcal/day',
+                      ),
+                      onChanged: (v) => setState(
+                        () => _manualCals = int.tryParse(v) ?? _manualCals,
+                      ),
+                    ),
+                    if (_manualCals > 0) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          Space.s16,
+                          Space.s24,
+                          Space.s16,
+                          Space.s8,
+                        ),
+                        child: Text(
+                          'AUTO MACRO SPLIT',
+                          style: AppTheme.text.overline,
+                        ),
+                      ),
+                      Builder(
+                        builder: (_) {
+                          final m = _computeMacros(_manualCals);
+                          return InsetGroup(
+                            inset: false,
+                            separatorIndent: Space.s16 + 8 + Space.s12,
+                            children: [
+                              _GoalRow(
+                                label: 'Protein',
+                                value: '${m['protein']} g',
+                                color: AppTheme.proteinColor,
+                              ),
+                              _GoalRow(
+                                label: 'Carbs',
+                                value: '${m['carbs']} g',
+                                color: AppTheme.carbsColor,
+                              ),
+                              _GoalRow(
+                                label: 'Fats',
+                                value: '${m['fats']} g',
+                                color: AppTheme.fatsColor,
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              // ── Pace tab ──────────────────────────────────────────
+              SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                child: GoalPaceSlider(
+                  weight: p.weight,
+                  goalWeight: p.goalWeight,
+                  tdee: p.tdee,
+                  initialPace: _pace,
+                  onPaceChanged: (pace) => setState(() => _pace = pace),
+                  onCaloriesChanged: (cals) => setState(() => _paceCals = cals),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _GoalChip extends StatelessWidget {
-  final String label, value;
-  final Color color;
-  final dynamic theme;
-  const _GoalChip(this.label, this.value, this.color, this.theme);
+/// Neutral segmented control: gray track, raised white/graphite thumb.
+class _SegmentedControl extends StatelessWidget {
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onChanged;
+  const _SegmentedControl({
+    required this.labels,
+    required this.selected,
+    required this.onChanged,
+  });
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+  Widget build(BuildContext context) {
+    final thumb = AppTheme.isLight
+        ? AppTheme.surface
+        : AppTheme.surfaceElevated;
+    return Container(
+      padding: const EdgeInsets.all(Space.s2),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.25)),
+        color: AppTheme.surfaceSecondary,
+        borderRadius: BorderRadius.circular(Radii.sm + Space.s2),
       ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
+      child: Row(
+        children: List.generate(labels.length, (i) {
+          final sel = i == selected;
+          return Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onChanged(i);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(vertical: Space.s8),
+                decoration: BoxDecoration(
+                  color: sel ? thumb : Colors.transparent,
+                  borderRadius: BorderRadius.circular(Radii.sm),
+                  boxShadow: sel
+                      ? [
+                          BoxShadow(
+                            color: FixedColors.shadow.withValues(alpha: 0.08),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Text(
+                  labels[i],
+                  textAlign: TextAlign.center,
+                  style: AppTheme.text.label.copyWith(
+                    color: sel ? AppTheme.textPrimary : AppTheme.textSecondary,
+                    fontWeight: sel ? FontWeights.semibold : FontWeights.medium,
+                  ),
+                ),
+              ),
             ),
-          ),
-          Text(
-            label,
-            style: TextStyle(color: theme.colors.textSecondary, fontSize: 10),
-          ),
-        ],
+          );
+        }),
       ),
-    ),
-  );
+    );
+  }
 }

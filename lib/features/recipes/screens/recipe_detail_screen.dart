@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitme/core/theme/managers/theme_manager.dart';
 import 'package:fitme/features/recipes/providers/recipes_provider.dart';
 import 'package:fitme/features/nutrition/providers/nutrition_provider.dart';
+import 'package:fitme/core/theme/app_theme.dart';
+import 'package:fitme/core/widgets/grouped.dart';
 
 class RecipeDetailScreen extends ConsumerStatefulWidget {
   final String recipeId;
@@ -18,311 +20,192 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeManager.instance.activeTheme;
     final recipes = ref.watch(recipesProvider);
     final recipe = recipes.firstWhere((r) => r.id == widget.recipeId);
 
     return Scaffold(
-      backgroundColor: theme.colors.backgroundPrimary,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // ── Header ─────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 12, 16, 0),
-              child: Row(
+      backgroundColor: AppTheme.background,
+      appBar: AppBar(
+        title: Text(recipe.title, overflow: TextOverflow.ellipsis),
+        actions: [
+          IconButton(
+            tooltip: recipe.isFavorite ? 'Remove favorite' : 'Add favorite',
+            onPressed: () async {
+              HapticFeedback.selectionClick();
+              // Update local UI state (heart icon on Recipes screen)
+              ref.read(recipesProvider.notifier).toggleFavorite(recipe.id);
+              // Sync to favorites so it appears in the global Favorites tab
+              await ref
+                  .read(foodActionsProvider)
+                  .toggleFavorite(recipe.toFoodItem());
+            },
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Icon(
+                recipe.isFavorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                key: ValueKey(recipe.isFavorite),
+                color: recipe.isFavorite
+                    ? (AppTheme.isLight ? AppTheme.accentDark : AppTheme.accent)
+                    : AppTheme.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.only(top: Space.s8, bottom: Space.s24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back_rounded,
-                      color: Colors.white,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  Expanded(
-                    child: Text(
-                      recipe.title,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
+                  // ── Macros + prep ─────────────────────
+                  InsetGroup(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: Space.s16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            _MacroChip(
+                              'Calories',
+                              formatCount(recipe.calories),
+                              'kcal',
+                              AppTheme.caloriesColor,
+                            ),
+                            _MacroChip(
+                              'Protein',
+                              '${recipe.protein.toInt()}',
+                              'g',
+                              AppTheme.proteinColor,
+                            ),
+                            _MacroChip(
+                              'Carbs',
+                              '${recipe.carbs.toInt()}',
+                              'g',
+                              AppTheme.carbsColor,
+                            ),
+                            _MacroChip(
+                              'Fats',
+                              '${recipe.fats.toInt()}',
+                              'g',
+                              AppTheme.fatsColor,
+                            ),
+                          ],
+                        ),
                       ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () async {
-                      HapticFeedback.selectionClick();
-                      // Update local UI state (heart icon on Recipes screen)
-                      ref
-                          .read(recipesProvider.notifier)
-                          .toggleFavorite(recipe.id);
-                      // Sync to Firestore so it appears in the global Favorites tab
-                      await ref
-                          .read(foodActionsProvider)
-                          .toggleFavorite(recipe.toFoodItem());
-                    },
-                    icon: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: Icon(
-                        recipe.isFavorite
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        key: ValueKey(recipe.isFavorite),
-                        color: recipe.isFavorite
-                            ? Colors.redAccent
-                            : theme.colors.textSecondary,
+                      GroupRow(
+                        leading: Icon(
+                          Icons.timer_outlined,
+                          color: AppTheme.textSecondary,
+                          size: 20,
+                        ),
+                        title: '${recipe.prepMinutes} min prep',
+                        subtitle: recipe.tags.isEmpty
+                            ? null
+                            : recipe.tags.join(' · '),
                       ),
-                    ),
+                    ],
+                  ),
+
+                  // ── Ingredients ───────────────────────
+                  const GroupHeader('Ingredients'),
+                  InsetGroup(
+                    children: [
+                      for (final ing in recipe.ingredients)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Space.s16,
+                            vertical: Space.s12,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  displayName(ing.name),
+                                  style: AppTheme.text.body,
+                                ),
+                              ),
+                              const SizedBox(width: Space.s12),
+                              Text(
+                                '${ing.amount.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '')} ${ing.unit}',
+                                style: AppTheme.text.body.copyWith(
+                                  color: AppTheme.textSecondary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+
+                  // ── Steps ─────────────────────────────
+                  const GroupHeader('Steps'),
+                  InsetGroup(
+                    separatorIndent: Space.s48,
+                    children: [
+                      for (final e in recipe.steps.asMap().entries)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Space.s16,
+                            vertical: Space.s12,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: Space.s20,
+                                child: Text(
+                                  '${e.key + 1}',
+                                  style: AppTheme.text.body.copyWith(
+                                    color: AppTheme.textSecondary,
+                                    fontWeight: FontWeights.semibold,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: Space.s12),
+                              Expanded(
+                                child: Text(
+                                  e.value,
+                                  style: AppTheme.text.body.copyWith(height: 1.5),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),
             ),
+          ),
 
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ── Emoji + meta ──────────────────────
-                    Center(
-                      child: Container(
-                        width: 90,
-                        height: 90,
-                        decoration: BoxDecoration(
-                          color: theme.colors.surfacePrimary,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Center(
-                          child: Text(
-                            recipe.emoji,
-                            style: const TextStyle(fontSize: 48),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // ── Macro row ─────────────────────────
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      decoration: BoxDecoration(
-                        color: theme.colors.surfacePrimary,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _MacroChip(
-                            theme,
-                            'Calories',
-                            '${recipe.calories.toInt()}',
-                            'kcal',
-                            theme.colors.accent,
-                          ),
-                          _MacroChip(
-                            theme,
-                            'Protein',
-                            '${recipe.protein.toInt()}',
-                            'g',
-                            theme.colors.proteinColor,
-                          ),
-                          _MacroChip(
-                            theme,
-                            'Carbs',
-                            '${recipe.carbs.toInt()}',
-                            'g',
-                            theme.colors.carbsColor,
-                          ),
-                          _MacroChip(
-                            theme,
-                            'Fats',
-                            '${recipe.fats.toInt()}',
-                            'g',
-                            theme.colors.fatsColor,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Prep time + tags row
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.timer_rounded,
-                          color: theme.colors.textSecondary,
-                          size: 14,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${recipe.prepMinutes} min prep',
-                          style: TextStyle(
-                            color: theme.colors.textSecondary,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        ...recipe.tags.map(
-                          (t) => Container(
-                            margin: const EdgeInsets.only(right: 6),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colors.surfacePrimary,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              t,
-                              style: TextStyle(
-                                color: theme.colors.textSecondary,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // ── Ingredients ───────────────────────
-                    const Text(
-                      'Ingredients',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    ...recipe.ingredients.map(
-                      (ing) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              margin: const EdgeInsets.only(top: 5),
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: theme.colors.accent,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                '${ing.amount.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '')} ${ing.unit} ${ing.name}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // ── Steps ─────────────────────────────
-                    const Text(
-                      'Steps',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    ...recipe.steps.asMap().entries.map(
-                      (e) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 26,
-                              height: 26,
-                              decoration: BoxDecoration(
-                                color: theme.colors.accent.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  '${e.key + 1}',
-                                  style: TextStyle(
-                                    color: theme.colors.accent,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                e.value,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                  height: 1.5,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 30),
-                  ],
-                ),
+          // ── Log as Meal CTA ───────────────────────
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.only(bottom: Space.s16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.page),
+              child: PrimaryButton(
+                label: 'Log as Meal',
+                icon: Icons.add_circle_outline_rounded,
+                loading: _logging,
+                onPressed: () => _logMeal(context, recipe),
               ),
             ),
-
-            // ── Log as Meal CTA ───────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _logging ? null : () => _logMeal(context, recipe),
-                  icon: _logging
-                      ? SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: theme.colors.backgroundPrimary,
-                          ),
-                        )
-                      : const Icon(Icons.add_circle_outline_rounded),
-                  label: Text(_logging ? 'Logging...' : 'Log as Meal'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.colors.accent,
-                    foregroundColor: theme.colors.backgroundPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    textStyle: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -359,14 +242,15 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
   }
 }
 
+
+/// One macro: value in its data color, unit and label in gray.
 class _MacroChip extends StatelessWidget {
-  final dynamic theme;
   final String label;
   final String value;
   final String unit;
   final Color color;
 
-  const _MacroChip(this.theme, this.label, this.value, this.unit, this.color);
+  const _MacroChip(this.label, this.value, this.unit, this.color);
 
   @override
   Widget build(BuildContext context) {
@@ -374,21 +258,14 @@ class _MacroChip extends StatelessWidget {
       children: [
         Text(
           value,
-          style: TextStyle(
-            color: color,
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
+          style: AppTheme.text.statMedium.copyWith(
+            color: AppTheme.readable(color),
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
-        Text(
-          unit,
-          style: TextStyle(color: theme.colors.textSecondary, fontSize: 11),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: TextStyle(color: theme.colors.textSecondary, fontSize: 11),
-        ),
+        Text(unit, style: AppTheme.text.caption),
+        const SizedBox(height: Space.s2),
+        Text(label, style: AppTheme.text.caption),
       ],
     );
   }

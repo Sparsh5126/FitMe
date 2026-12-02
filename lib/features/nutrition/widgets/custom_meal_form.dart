@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitme/core/theme/app_theme.dart';
+import 'package:fitme/core/widgets/grouped.dart';
 import 'package:fitme/features/nutrition/models/food_item.dart';
 import 'package:fitme/features/nutrition/models/custom_meal_ingredient.dart';
 import 'package:fitme/features/nutrition/providers/nutrition_provider.dart';
@@ -225,27 +226,27 @@ class _CustomMealFormScreenState extends ConsumerState<CustomMealFormScreen> {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: AppTheme.surface,
-        title: const Text(
-          'Delete meal?',
-          style: TextStyle(color: Colors.white),
-        ),
+        title: Text('Delete meal?', style: AppTheme.text.subheading),
         content: Text(
           'Permanently delete "${_nameCtrl.text}"?',
-          style: TextStyle(color: AppTheme.textSecondary),
+          style: AppTheme.text.bodySecondary,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(
               'Cancel',
-              style: TextStyle(color: AppTheme.textSecondary),
+              style: AppTheme.text.body.copyWith(color: AppTheme.textSecondary),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text(
+            child: Text(
               'Delete',
-              style: TextStyle(color: Colors.redAccent),
+              style: AppTheme.text.body.copyWith(
+                color: AppTheme.error,
+                fontWeight: FontWeights.semibold,
+              ),
             ),
           ),
         ],
@@ -261,7 +262,7 @@ class _CustomMealFormScreenState extends ConsumerState<CustomMealFormScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: error ? Colors.redAccent : null,
+        backgroundColor: error ? AppTheme.error : null,
       ),
     );
   }
@@ -271,20 +272,15 @@ class _CustomMealFormScreenState extends ConsumerState<CustomMealFormScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
-        backgroundColor: AppTheme.background,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Text(
-          _isEdit ? 'Edit Meal' : 'New Custom Meal',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: Text(_isEdit ? 'Edit Meal' : 'New Custom Meal'),
         actions: [
           if (_isEdit)
             IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.delete_outline_rounded,
-                color: Colors.redAccent,
+                color: AppTheme.error,
               ),
+              tooltip: 'Delete',
               onPressed: _delete,
             ),
           TextButton(
@@ -295,15 +291,15 @@ class _CustomMealFormScreenState extends ConsumerState<CustomMealFormScreen> {
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: AppTheme.accent,
+                      color: AppTheme.textSecondary,
                     ),
                   )
                 : Text(
                     'Save',
-                    style: TextStyle(
-                      color: AppTheme.accent,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                    style: AppTheme.text.body.copyWith(
+                      color: _linkColor,
+                      fontWeight: FontWeights.semibold,
+                      fontSize: TypeScale.title,
                     ),
                   ),
           ),
@@ -313,13 +309,12 @@ class _CustomMealFormScreenState extends ConsumerState<CustomMealFormScreen> {
         onTap: () => FocusScope.of(context).unfocus(),
         child: ListView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+          padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.s40),
           children: [
-            _Label('Meal Name'),
+            const _Label('Meal Name'),
             _textField(_nameCtrl, 'e.g. Mum\'s Dal Tadka'),
-            const SizedBox(height: 24),
 
-            if (_ingredients.isNotEmpty) ...[
+            if (_ingredients.isNotEmpty)
               _MacroCard(
                 totalCal: _totalCal,
                 calPerServing: _calPerServing,
@@ -328,36 +323,32 @@ class _CustomMealFormScreenState extends ConsumerState<CustomMealFormScreen> {
                 fatPerServing: _fatPerServing,
                 servings: _servings,
               ),
-              const SizedBox(height: 20),
-            ],
 
-            _Label('Recipe makes (servings)'),
+            const _Label('Recipe makes (servings)'),
             Row(
               children: [
                 SizedBox(
                   width: 80,
                   child: TextFormField(
                     controller: _servingsCtrl,
-                    style: const TextStyle(color: Colors.white),
+                    style: AppTheme.text.body.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: _dec('1'),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Text(
-                  'serving(s)',
-                  style: TextStyle(color: AppTheme.textSecondary),
-                ),
+                const SizedBox(width: Space.s12),
+                Text('serving(s)', style: AppTheme.text.bodySecondary),
               ],
             ),
-            const SizedBox(height: 24),
 
-            _Label('Ingredients'),
+            const _Label('Ingredients'),
             TextField(
               controller: _searchCtrl,
               onChanged: _onSearchChanged,
-              style: const TextStyle(color: Colors.white),
+              style: AppTheme.text.body,
               decoration: _dec('Search to add ingredient…').copyWith(
                 prefixIcon: Icon(
                   Icons.search_rounded,
@@ -368,20 +359,20 @@ class _CustomMealFormScreenState extends ConsumerState<CustomMealFormScreen> {
                   children: [
                     if (_isSearching)
                       Padding(
-                        padding: EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(Space.s12),
                         child: SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: AppTheme.accent,
+                            color: AppTheme.textSecondary,
                           ),
                         ),
                       ),
                     IconButton(
                       icon: Icon(
                         Icons.qr_code_scanner_rounded,
-                        color: AppTheme.textSecondary,
+                        color: _linkColor,
                       ),
                       onPressed: _openBarcodeScanner,
                       tooltip: 'Scan barcode',
@@ -390,72 +381,71 @@ class _CustomMealFormScreenState extends ConsumerState<CustomMealFormScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.s8),
 
             if (_searchActive && _searchResults.isNotEmpty)
               _SearchDropdown(results: _searchResults, onTap: _addFromSearch),
 
             if (_searchActive && !_isSearching && _searchResults.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppTheme.surface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  'No results found',
-                  style: TextStyle(color: AppTheme.textSecondary),
-                ),
-              ),
-
-            const SizedBox(height: 12),
-
-            if (_ingredients.isEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 28),
-                decoration: BoxDecoration(
-                  color: AppTheme.surface.withOpacity(0.4),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppTheme.surface.withOpacity(0.8)),
-                ),
-                child: Center(
-                  child: Text(
-                    'Search above to add ingredients',
-                    style: TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 13,
+              InsetGroup(
+                inset: false,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(Space.s16),
+                    child: Text(
+                      'No results found',
+                      style: AppTheme.text.bodySecondary,
                     ),
                   ),
-                ),
-              )
-            else
-              Column(
-                children: _ingredients.asMap().entries.map((e) {
-                  final idx = e.key;
-                  final ing = e.value;
-                  return _IngredientTile(
-                    ingredient: ing,
-                    onEdit: () {
-                      final food = FoodItem(
-                        id: ing.foodId,
-                        name: ing.name,
-                        calories: ing.baseCal,
-                        protein: ing.basePro,
-                        carbs: ing.baseCarb,
-                        fats: ing.baseFat,
-                        consumedAmount: ing.baseAmount,
-                        consumedUnit: ing.unit,
-                      );
-                      _showQuantityPicker(food, editIndex: idx);
-                    },
-                    onRemove: () => setState(() => _ingredients.removeAt(idx)),
-                  );
-                }).toList(),
+                ],
               ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: Space.s12),
 
-            _Label('Notes (optional)'),
+            if (_ingredients.isEmpty)
+              InsetGroup(
+                inset: false,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Space.s32),
+                    child: Center(
+                      child: Text(
+                        'Search above to add ingredients',
+                        style: AppTheme.text.bodySecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else
+              InsetGroup(
+                inset: false,
+                children: [
+                  for (final e in _ingredients.asMap().entries)
+                    _IngredientTile(
+                      ingredient: e.value,
+                      onEdit: () {
+                        final idx = e.key;
+                        final ing = e.value;
+                        final food = FoodItem(
+                          id: ing.foodId,
+                          name: ing.name,
+                          calories: ing.baseCal,
+                          protein: ing.basePro,
+                          carbs: ing.baseCarb,
+                          fats: ing.baseFat,
+                          consumedAmount: ing.baseAmount,
+                          consumedUnit: ing.unit,
+                        );
+                        _showQuantityPicker(food, editIndex: idx);
+                      },
+                      onRemove: () =>
+                          setState(() => _ingredients.removeAt(e.key)),
+                    ),
+                ],
+              ),
+
+            const _Label('Notes (optional)'),
             _textField(_notesCtrl, 'Cooking tips, source, etc.', maxLines: 3),
           ],
         ),
@@ -465,18 +455,18 @@ class _CustomMealFormScreenState extends ConsumerState<CustomMealFormScreen> {
 
   InputDecoration _dec(String hint) => InputDecoration(
     hintText: hint,
-    hintStyle: TextStyle(color: AppTheme.textSecondary),
+    hintStyle: AppTheme.text.body.copyWith(color: AppTheme.textDisabled),
     filled: true,
     fillColor: AppTheme.surface,
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(Radii.md),
       borderSide: BorderSide.none,
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(Radii.md),
       borderSide: BorderSide(color: AppTheme.accent, width: 1.5),
     ),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    contentPadding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s12),
   );
 
   Widget _textField(
@@ -486,11 +476,43 @@ class _CustomMealFormScreenState extends ConsumerState<CustomMealFormScreen> {
   }) {
     return TextField(
       controller: ctrl,
-      style: const TextStyle(color: Colors.white),
+      style: AppTheme.text.body,
       maxLines: maxLines,
       decoration: _dec(hint),
     );
   }
+}
+
+/// Orange text/icons on light surfaces use the darker accent.
+Color get _linkColor => AppTheme.isLight ? AppTheme.accentDark : AppTheme.accent;
+
+const _tabular = [FontFeature.tabularFigures()];
+
+/// One "label ··· value" row with an optional macro color dot.
+class _ValueRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? dot;
+  const _ValueRow(this.label, this.value, {this.dot});
+
+  @override
+  Widget build(BuildContext context) => GroupRow(
+    leading: dot == null
+        ? null
+        : Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+          ),
+    title: label,
+    trailing: Text(
+      value,
+      style: AppTheme.text.body.copyWith(
+        fontWeight: FontWeights.semibold,
+        fontFeatures: _tabular,
+      ),
+    ),
+  );
 }
 
 class _MacroCard extends StatelessWidget {
@@ -511,66 +533,28 @@ class _MacroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Nutrition per serving',
-                style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
-              ),
-              Text(
-                'Total: $totalCal kcal',
-                style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Label(
+          'Nutrition per serving',
+          trailing: Text(
+            'Total: ${formatCount(totalCal)} kcal',
+            style: AppTheme.text.caption.copyWith(fontFeatures: _tabular),
           ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _MacroChip('$calPerServing', 'kcal', AppTheme.accent),
-              _MacroChip('${proPerServing}g', 'Protein', Colors.blueAccent),
-              _MacroChip('${carbPerServing}g', 'Carbs', Colors.orangeAccent),
-              _MacroChip('${fatPerServing}g', 'Fats', Colors.purpleAccent),
-            ],
-          ),
-        ],
-      ),
+        ),
+        InsetGroup(
+          inset: false,
+          children: [
+            _ValueRow('Calories', '${formatCount(calPerServing)} kcal'),
+            _ValueRow('Protein', '${proPerServing}g', dot: AppTheme.proteinColor),
+            _ValueRow('Carbs', '${carbPerServing}g', dot: AppTheme.carbsColor),
+            _ValueRow('Fats', '${fatPerServing}g', dot: AppTheme.fatsColor),
+          ],
+        ),
+      ],
     );
   }
-}
-
-class _MacroChip extends StatelessWidget {
-  final String value, label;
-  final Color color;
-  const _MacroChip(this.value, this.label, this.color);
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Text(
-        value,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.bold,
-          fontSize: 18,
-        ),
-      ),
-      const SizedBox(height: 2),
-      Text(
-        label,
-        style: TextStyle(color: AppTheme.textSecondary, fontSize: 11),
-      ),
-    ],
-  );
 }
 
 class _SearchDropdown extends StatelessWidget {
@@ -580,33 +564,23 @@ class _SearchDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: results.take(6).map((food) {
-          return ListTile(
-            dense: true,
-            title: Text(
-              food.name,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-            ),
-            subtitle: Text(
-              '${food.calories} kcal · '
-              '${food.consumedAmount.toStringAsFixed(0)} ${food.consumedUnit}',
-              style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
-            ),
+    return InsetGroup(
+      inset: false,
+      children: [
+        for (final food in results.take(6))
+          GroupRow(
+            title: displayName(food.name),
+            subtitle:
+                '${formatCount(food.calories)} kcal · '
+                '${food.consumedAmount.toStringAsFixed(0)} ${food.consumedUnit}',
             trailing: Icon(
               Icons.add_circle_outline_rounded,
-              color: AppTheme.accent,
-              size: 20,
+              color: _linkColor,
+              size: 22,
             ),
             onTap: () => onTap(food),
-          );
-        }).toList(),
-      ),
+          ),
+      ],
     );
   }
 }
@@ -623,52 +597,44 @@ class _IngredientTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        title: Text(
-          ingredient.name,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-            fontSize: 14,
-          ),
-        ),
-        subtitle: Text(
+    return GroupRow(
+      title: displayName(ingredient.name),
+      subtitle:
           '${ingredient.amount.toStringAsFixed(ingredient.amount == ingredient.amount.roundToDouble() ? 0 : 1)} '
-          '${ingredient.unit}  ·  ${ingredient.calories} kcal',
-          style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GestureDetector(
-              onTap: onEdit,
-              child: Icon(
-                Icons.edit_rounded,
-                size: 18,
-                color: AppTheme.textSecondary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            GestureDetector(
-              onTap: onRemove,
-              child: const Icon(
-                Icons.close_rounded,
-                size: 18,
-                color: Colors.redAccent,
-              ),
-            ),
-          ],
-        ),
+          '${ingredient.unit} · ${formatCount(ingredient.calories)} kcal',
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _IconAction(icon: Icons.edit_outlined, tooltip: 'Edit', onTap: onEdit),
+          _IconAction(icon: Icons.close_rounded, tooltip: 'Remove', onTap: onRemove),
+        ],
       ),
     );
   }
+}
+
+class _IconAction extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  const _IconAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.s8),
+        child: Icon(icon, size: 20, color: AppTheme.textSecondary),
+      ),
+    ),
+  );
 }
 
 class _QuantityPickerSheet extends StatefulWidget {
@@ -771,133 +737,101 @@ class _QuantityPickerSheetState extends State<_QuantityPickerSheet> {
   Widget build(BuildContext context) {
     final bottomPad = MediaQuery.of(context).viewInsets.bottom;
     return Container(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomPad),
+      padding: EdgeInsets.fromLTRB(
+        Space.page,
+        Space.s8,
+        Space.page,
+        Space.s16 + bottomPad,
+      ),
       decoration: BoxDecoration(
         color: AppTheme.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.xxl)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppTheme.surface,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            widget.food.name,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _getServingInfo(),
-            style: TextStyle(
-              color: AppTheme.accent,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Base: ${_base.toStringAsFixed(0)} $_unit = '
-            '${widget.food.calories} kcal',
-            style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
-          ),
-          const SizedBox(height: 20),
-
-          Row(
-            children: [
-              _CircleBtn(Icons.remove_rounded, () => _adjust(-_step)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _amountCtrl,
-                  onChanged: _onTyped,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: AppTheme.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: AppTheme.accent,
-                        width: 1.5,
-                      ),
-                    ),
-                    suffixText: _unit,
-                    suffixStyle: TextStyle(color: AppTheme.textSecondary),
-                  ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: AppTheme.textDisabled,
+                  borderRadius: BorderRadius.circular(Radii.pill),
                 ),
               ),
-              const SizedBox(width: 12),
-              _CircleBtn(Icons.add_rounded, () => _adjust(_step)),
-            ],
-          ),
-
-          const SizedBox(height: 16),
-
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-            decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(16),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+            const SizedBox(height: Space.s16),
+            Text(
+              displayName(widget.food.name),
+              style: AppTheme.text.heading,
+            ),
+            const SizedBox(height: Space.s4),
+            Text(_getServingInfo(), style: AppTheme.text.bodySecondary),
+            const SizedBox(height: Space.s2),
+            Text(
+              'Base: ${_base.toStringAsFixed(0)} $_unit = '
+              '${formatCount(widget.food.calories)} kcal',
+              style: AppTheme.text.label,
+            ),
+            const SizedBox(height: Space.s24),
+
+            Row(
               children: [
-                _MiniMacro('$_cal kcal', 'Calories', AppTheme.accent),
-                _MiniMacro('${_pro}g', 'Protein', Colors.blueAccent),
-                _MiniMacro('${_carb}g', 'Carbs', Colors.orangeAccent),
-                _MiniMacro('${_fat}g', 'Fats', Colors.purpleAccent),
+                _CircleBtn(Icons.remove_rounded, () => _adjust(-_step), 'Decrease'),
+                const SizedBox(width: Space.s12),
+                Expanded(
+                  child: TextField(
+                    controller: _amountCtrl,
+                    onChanged: _onTyped,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: AppTheme.text.statMedium.copyWith(fontFeatures: _tabular),
+                    textAlign: TextAlign.center,
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: AppTheme.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(Radii.md),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(Radii.md),
+                        borderSide: BorderSide(
+                          color: AppTheme.accent,
+                          width: 1.5,
+                        ),
+                      ),
+                      suffixText: _unit,
+                      suffixStyle: AppTheme.text.bodySecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Space.s12),
+                _CircleBtn(Icons.add_rounded, () => _adjust(_step), 'Increase'),
               ],
             ),
-          ),
 
-          const SizedBox(height: 20),
+            const SizedBox(height: Space.s24),
 
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _confirm,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.accent,
-                foregroundColor: AppTheme.background,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: const Text(
-                'Add Ingredient',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-              ),
+            InsetGroup(
+              inset: false,
+              children: [
+                _ValueRow('Calories', '${formatCount(_cal)} kcal'),
+                _ValueRow('Protein', '${_pro}g', dot: AppTheme.proteinColor),
+                _ValueRow('Carbs', '${_carb}g', dot: AppTheme.carbsColor),
+                _ValueRow('Fats', '${_fat}g', dot: AppTheme.fatsColor),
+              ],
             ),
-          ),
-        ],
+
+            const SizedBox(height: Space.s24),
+
+            PrimaryButton(label: 'Add Ingredient', onPressed: _confirm),
+          ],
+        ),
       ),
     );
   }
@@ -908,58 +842,40 @@ class _QuantityPickerSheetState extends State<_QuantityPickerSheet> {
 class _CircleBtn extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
-  const _CircleBtn(this.icon, this.onTap);
+  final String tooltip;
+  const _CircleBtn(this.icon, this.onTap, this.tooltip);
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onTap,
-    child: Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(12),
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: AppTheme.surface,
+      borderRadius: BorderRadius.circular(Radii.md),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Icon(icon, color: AppTheme.textPrimary, size: 24),
+        ),
       ),
-      child: Icon(icon, color: AppTheme.accent, size: 24),
     ),
   );
 }
 
-class _MiniMacro extends StatelessWidget {
-  final String value, label;
-  final Color color;
-  const _MiniMacro(this.value, this.label, this.color);
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Text(
-        value,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.bold,
-          fontSize: 14,
-        ),
-      ),
-      Text(
-        label,
-        style: TextStyle(color: AppTheme.textSecondary, fontSize: 10),
-      ),
-    ],
-  );
-}
-
+/// Small uppercase label above a group of fields.
 class _Label extends StatelessWidget {
   final String text;
-  const _Label(this.text);
+  final Widget? trailing;
+  const _Label(this.text, {this.trailing});
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(
-      text,
-      style: const TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.bold,
-        fontSize: 15,
-      ),
+    padding: const EdgeInsets.fromLTRB(Space.s16, Space.s24, Space.s16, Space.s8),
+    child: Row(
+      children: [
+        Expanded(child: Text(text.toUpperCase(), style: AppTheme.text.overline)),
+        ?trailing,
+      ],
     ),
   );
 }

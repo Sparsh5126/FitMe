@@ -3,11 +3,8 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  cloud_firestore
   file_selector_windows
-  firebase_auth
-  firebase_core
-  permission_handler_windows
+  flutter_secure_storage_windows
   share_plus
   speech_to_text_windows
   url_launcher_windows
