@@ -1,0 +1,7 @@
+<resources>
+  <string name="widget_description">Calories left today, with one-tap Scan and Chat</string>
+  <string name="widget_today">Today</string>
+  <string name="widget_kcal_left">kcal left</string>
+  <string name="widget_scan">Scan</string>
+  <string name="widget_chat">Chat</string>
+</resources>

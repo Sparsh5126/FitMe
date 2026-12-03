@@ -225,6 +225,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('${recipe.title} logged!'),
+            duration: const Duration(seconds: 5),
             backgroundColor: ThemeManager.instance.activeTheme.colors.success,
           ),
         );

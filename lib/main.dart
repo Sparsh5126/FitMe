@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fitme/core/launch/launch_actions.dart';
 import 'package:fitme/core/theme/managers/theme_manager.dart';
 import 'package:fitme/core/theme/providers/theme_provider.dart';
 import 'package:fitme/features/app_shell.dart';
@@ -163,7 +164,10 @@ class ProfileGate extends ConsumerWidget {
         // Run rebalancer on startup if due
         RebalancerService.runIfDue();
 
-        return const PopScope(canPop: false, child: AppShell());
+        // Shortcuts and the home-screen widget route into the shell from here.
+        return const ShellBackHandler(
+          child: LaunchActionsListener(child: AppShell()),
+        );
       },
     );
   }

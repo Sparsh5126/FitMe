@@ -297,7 +297,9 @@ class _QuantitySelectionScreenState
             content: Text(
               '${displayName(food.name)} ${isEdit ? 'updated' : 'logged'} · ${food.calories} kcal',
             ),
-            duration: const Duration(seconds: 3),
+            duration: const Duration(seconds: 5),
+            // A snackbar with an action stays up by default; let it close.
+            persist: false,
             action: isEdit
                 ? null
                 : SnackBarAction(

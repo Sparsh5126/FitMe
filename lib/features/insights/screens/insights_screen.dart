@@ -13,6 +13,8 @@ import 'package:fitme/features/insights/screens/diet_analysis_screen.dart';
 import 'package:fitme/features/insights/screens/diet_plan_screen.dart';
 import 'package:fitme/features/recipes/screens/recipes_screen.dart';
 import 'package:fitme/features/workout/repositories/workout_repository.dart';
+import 'package:fitme/features/workout/screens/ai_plan_screen.dart';
+import 'package:fitme/features/workout/screens/strength_screen.dart';
 import 'package:fitme/core/models/user_profile.dart';
 
 // Period selection
@@ -133,6 +135,10 @@ class InsightsScreen extends ConsumerWidget {
               // ── AI diet tools (moved off the home page) ─────
               const GroupHeader('Tools'),
               const _DietToolsGroup(),
+
+              // ── AI workout coach (moved off the workout page) ─
+              const GroupHeader('Coach'),
+              const _CoachGroup(),
 
               // ── Re-balancer summary ─────────────────
               if (profile != null) _RebalancerCard(profile: profile),
@@ -343,6 +349,33 @@ class _YearSummaryCard extends ConsumerWidget {
           ),
           loading: () => const SizedBox(height: Space.s40),
           error: (_, _) => const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+}
+
+class _CoachGroup extends StatelessWidget {
+  const _CoachGroup();
+
+  @override
+  Widget build(BuildContext context) {
+    return InsetGroup(
+      separatorIndent: IconTile.separatorIndent,
+      children: [
+        GroupRow(
+          leading: const IconTile(Icons.auto_awesome_outlined, TileColors.purple),
+          title: 'AI Workout Plans',
+          subtitle: 'Generate a weekly plan for your goal',
+          chevron: true,
+          onTap: () => AiPlansScreen.open(context),
+        ),
+        GroupRow(
+          leading: const IconTile(Icons.emoji_events_outlined, TileColors.yellow),
+          title: 'Strength & PRs',
+          subtitle: 'PRs, trends and set analysis',
+          chevron: true,
+          onTap: () => StrengthScreen.open(context),
         ),
       ],
     );

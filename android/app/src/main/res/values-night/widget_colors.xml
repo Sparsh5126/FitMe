@@ -1,0 +1,7 @@
+<resources>
+  <color name="widget_surface">#1C1C1E</color>
+  <color name="widget_fill">#2C2C2E</color>
+  <color name="widget_text_primary">#FFFFFF</color>
+  <color name="widget_text_secondary">#AEAEB2</color>
+  <color name="widget_protein">#409CFF</color>
+</resources>
