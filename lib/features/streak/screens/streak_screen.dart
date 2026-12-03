@@ -110,7 +110,7 @@ class StreakScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: Space.s24),
                     Text(
-                      'EFFICIENCY · ${(debugLevel != null ? StreakLevel.values[debugLevel] : snap.streakLevel).streakLabel.toUpperCase()}',
+                      (debugLevel != null ? StreakLevel.values[debugLevel] : snap.streakLevel).efficiencyLabel.toUpperCase(),
                       textAlign: TextAlign.center,
                       style: AppTheme.text.overline,
                     ),
@@ -722,7 +722,7 @@ class _LevelProgressBar extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(level.streakLabel, style: AppTheme.text.label),
+            Text(level.efficiencyLabel, style: AppTheme.text.label),
             Text(
               '${(progress * 100).round()}%',
               style: AppTheme.text.label.copyWith(
@@ -834,7 +834,7 @@ class _ProgressionLevels extends StatelessWidget {
             ? '${level.startDays}+ days'
             : '${level.startDays}–${StreakLevel.values[idx + 1].startDays - 1} days';
 
-        final label = level.streakLabel;
+        final label = level.efficiencyLabel;
 
         return Padding(
           padding: const EdgeInsets.symmetric(
@@ -877,7 +877,7 @@ class _ProgressionLevels extends StatelessWidget {
                         fontWeight: FontWeights.medium,
                       ),
                     ),
-                    Text(durationText, style: AppTheme.text.label),
+                    Text('${level.streakLabel} · $durationText', style: AppTheme.text.label),
                   ],
                 ),
               ),

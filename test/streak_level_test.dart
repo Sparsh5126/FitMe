@@ -25,7 +25,7 @@ void main() {
 
   test('next-level text names the next dumbbell and counts real days', () {
     final s = _snap(10); // heavy dumbbell, barbell at 22
-    expect(s.nextLevelLabel, 'Barbell');
+    expect(s.nextLevelLabel, 'Gold Efficiency');
     expect(s.daysToNextLevel, 12);
     expect(s.levelProgress, closeTo(2 / 14, 1e-9));
   });

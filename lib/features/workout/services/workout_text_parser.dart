@@ -32,28 +32,90 @@ class WorkoutTextParser {
   );
 
   static const _strong = {
-    'workout', 'gym', 'cardio', 'lifting', 'lifted', 'training', 'hiit',
-    'ran', 'run', 'running', 'jog', 'jogged', 'jogging', 'cycled', 'cycling',
-    'swam', 'swim', 'swimming', 'treadmill', 'elliptical', 'rowing',
+    'workout',
+    'gym',
+    'cardio',
+    'lifting',
+    'lifted',
+    'training',
+    'hiit',
+    'ran',
+    'run',
+    'running',
+    'jog',
+    'jogged',
+    'jogging',
+    'cycled',
+    'cycling',
+    'swam',
+    'swim',
+    'swimming',
+    'treadmill',
+    'elliptical',
+    'rowing',
   };
 
   static const _cardioWords = {
-    'cardio', 'ran', 'run', 'running', 'jog', 'jogged', 'jogging', 'walk',
-    'walked', 'walking', 'cycled', 'cycling', 'bike', 'swam', 'swim',
-    'swimming', 'treadmill', 'elliptical', 'rowing', 'hiit', 'skipping',
+    'cardio',
+    'ran',
+    'run',
+    'running',
+    'jog',
+    'jogged',
+    'jogging',
+    'walk',
+    'walked',
+    'walking',
+    'cycled',
+    'cycling',
+    'bike',
+    'swam',
+    'swim',
+    'swimming',
+    'treadmill',
+    'elliptical',
+    'rowing',
+    'hiit',
+    'skipping',
     'stairs',
   };
 
   static const _muscleWords = <String, String>{
-    'chest': 'Chest', 'push': 'Chest', 'back': 'Back', 'pull': 'Back',
-    'shoulder': 'Shoulders', 'shoulders': 'Shoulders', 'arms': 'Arms',
-    'biceps': 'Arms', 'triceps': 'Arms', 'legs': 'Legs', 'leg': 'Legs',
-    'glutes': 'Glutes', 'core': 'Core', 'abs': 'Core',
-    'full': 'Full body', 'upper': 'Chest', 'lower': 'Legs',
+    'chest': 'Chest',
+    'push': 'Chest',
+    'back': 'Back',
+    'pull': 'Back',
+    'shoulder': 'Shoulders',
+    'shoulders': 'Shoulders',
+    'arms': 'Arms',
+    'biceps': 'Arms',
+    'triceps': 'Arms',
+    'legs': 'Legs',
+    'leg': 'Legs',
+    'glutes': 'Glutes',
+    'core': 'Core',
+    'abs': 'Core',
+    'full': 'Full body',
+    'upper': 'Chest',
+    'lower': 'Legs',
   };
 
-  static const _heavy = {'heavy', 'hard', 'intense', 'vigorous', 'brutal', 'max'};
-  static const _low = {'light', 'easy', 'low', 'recovery', 'mobility', 'stretch'};
+  static const _heavy = {
+    'heavy',
+    'hard',
+    'intense',
+    'vigorous',
+    'brutal',
+    'max',
+  };
+  static const _low = {
+    'light',
+    'easy',
+    'low',
+    'recovery',
+    'mobility',
+    'stretch',
+  };
   static const _standard = {'moderate', 'normal', 'standard', 'medium'};
 
   static ParsedWorkout? parse(String input) {
@@ -61,7 +123,10 @@ class WorkoutTextParser {
     final forced = text.startsWith('/workout');
     if (forced) text = text.replaceFirst('/workout', '').trim();
 
-    final words = text.split(RegExp(r'[^a-z]+')).where((w) => w.isNotEmpty).toSet();
+    final words = text
+        .split(RegExp(r'[^a-z]+'))
+        .where((w) => w.isNotEmpty)
+        .toSet();
     final minutes = _minutes(text);
 
     final hasHeavy = words.any(_heavy.contains);
@@ -74,10 +139,14 @@ class WorkoutTextParser {
         if (_muscleWords.containsKey(w)) _muscleWords[w]!,
     }.toList();
     final isCardio = words.any(_cardioWords.contains);
-    final hasActivity = isCardio || muscles.isNotEmpty || words.any(_strong.contains) ||
+    final hasActivity =
+        isCardio ||
+        muscles.isNotEmpty ||
+        words.any(_strong.contains) ||
         words.contains('day') && muscles.isNotEmpty;
 
-    final looksLikeWorkout = forced ||
+    final looksLikeWorkout =
+        forced ||
         (hasActivity &&
             (minutes != null || hasIntensity || words.any(_strong.contains)));
     if (!looksLikeWorkout) return null;

@@ -489,7 +489,7 @@ class WrappedData {
       longestStreak: longest,
       workoutsCompleted: workouts,
       dumbbellLevel: level,
-      dumbbellLabel: streakLevel.streakLabel,
+      dumbbellLabel: streakLevel.efficiencyLabel,
     );
   }
 
@@ -505,6 +505,6 @@ class WrappedData {
     longestStreak: 0,
     workoutsCompleted: 0,
     dumbbellLevel: 0,
-    dumbbellLabel: 'Light Dumbbell',
+    dumbbellLabel: 'Bronze Efficiency',
   );
 }

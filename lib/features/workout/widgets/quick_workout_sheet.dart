@@ -58,7 +58,9 @@ class _QuickWorkoutSheetState extends ConsumerState<QuickWorkoutSheet> {
     setState(() => _saving = true);
     HapticFeedback.mediumImpact();
     final log = ref.read(workoutLogProvider);
-    final muscles = _kind == WorkoutKind.strength ? _muscles.toList() : <String>[];
+    final muscles = _kind == WorkoutKind.strength
+        ? _muscles.toList()
+        : <String>[];
     final count = _kind == WorkoutKind.strength && _exerciseCount > 0
         ? _exerciseCount
         : null;
@@ -102,7 +104,9 @@ class _QuickWorkoutSheetState extends ConsumerState<QuickWorkoutSheet> {
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.background,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.xxl)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(Radii.xxl),
+        ),
       ),
       padding: EdgeInsets.fromLTRB(
         Space.page,
@@ -144,12 +148,16 @@ class _QuickWorkoutSheetState extends ConsumerState<QuickWorkoutSheet> {
                 children: [
                   for (final d in _durations)
                     _Chip(
-                      text: d >= 60 ? '${d ~/ 60}h${d % 60 == 0 ? '' : ' ${d % 60}m'}' : '$d min',
+                      text: d >= 60
+                          ? '${d ~/ 60}h${d % 60 == 0 ? '' : ' ${d % 60}m'}'
+                          : '$d min',
                       selected: _minutes == d,
                       onTap: () => setState(() => _minutes = d),
                     ),
                   _Chip(
-                    text: _durations.contains(_minutes) ? 'Other' : '$_minutes min',
+                    text: _durations.contains(_minutes)
+                        ? 'Other'
+                        : '$_minutes min',
                     selected: !_durations.contains(_minutes),
                     onTap: _pickCustomMinutes,
                   ),
@@ -201,7 +209,10 @@ class _QuickWorkoutSheetState extends ConsumerState<QuickWorkoutSheet> {
                   if (_editing)
                     IconButton(
                       onPressed: _saving ? null : _delete,
-                      icon: Icon(Icons.delete_outline_rounded, color: AppTheme.error),
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppTheme.error,
+                      ),
                       tooltip: 'Delete',
                     ),
                   Expanded(
@@ -272,7 +283,12 @@ class _Label extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(Space.s16, Space.s24, Space.s16, Space.s8),
+    padding: const EdgeInsets.fromLTRB(
+      Space.s16,
+      Space.s24,
+      Space.s16,
+      Space.s8,
+    ),
     child: Text(text.toUpperCase(), style: AppTheme.text.overline),
   );
 }
@@ -293,7 +309,9 @@ class _Segmented<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final thumb = AppTheme.isLight ? AppTheme.surface : AppTheme.surfaceElevated;
+    final thumb = AppTheme.isLight
+        ? AppTheme.surface
+        : AppTheme.surfaceElevated;
     return Container(
       padding: const EdgeInsets.all(Space.s2),
       decoration: BoxDecoration(
@@ -330,8 +348,12 @@ class _Segmented<T> extends StatelessWidget {
                   child: Text(
                     label(v),
                     style: AppTheme.text.label.copyWith(
-                      color: v == selected ? AppTheme.textPrimary : AppTheme.textSecondary,
-                      fontWeight: v == selected ? FontWeights.semibold : FontWeights.medium,
+                      color: v == selected
+                          ? AppTheme.textPrimary
+                          : AppTheme.textSecondary,
+                      fontWeight: v == selected
+                          ? FontWeights.semibold
+                          : FontWeights.medium,
                     ),
                   ),
                 ),
@@ -348,7 +370,11 @@ class _Chip extends StatelessWidget {
   final String text;
   final bool selected;
   final VoidCallback onTap;
-  const _Chip({required this.text, required this.selected, required this.onTap});
+  const _Chip({
+    required this.text,
+    required this.selected,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -359,7 +385,10 @@ class _Chip extends StatelessWidget {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.s16,
+          vertical: Space.s8,
+        ),
         decoration: BoxDecoration(
           color: selected ? AppTheme.textPrimary : AppTheme.surface,
           borderRadius: BorderRadius.circular(Radii.pill),
@@ -389,7 +418,10 @@ class _Stepper extends StatelessWidget {
         IconButton(
           visualDensity: VisualDensity.compact,
           onPressed: value > 0 ? () => onChanged(value - 1) : null,
-          icon: Icon(Icons.remove_circle_outline_rounded, color: AppTheme.textSecondary),
+          icon: Icon(
+            Icons.remove_circle_outline_rounded,
+            color: AppTheme.textSecondary,
+          ),
         ),
         SizedBox(
           width: 24,
@@ -405,7 +437,10 @@ class _Stepper extends StatelessWidget {
         IconButton(
           visualDensity: VisualDensity.compact,
           onPressed: value < 20 ? () => onChanged(value + 1) : null,
-          icon: Icon(Icons.add_circle_outline_rounded, color: AppTheme.textPrimary),
+          icon: Icon(
+            Icons.add_circle_outline_rounded,
+            color: AppTheme.textPrimary,
+          ),
         ),
       ],
     );

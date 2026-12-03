@@ -55,12 +55,22 @@ class NutritionRepository {
 
   Future<void> deleteLog(String id) => LocalStore.delete(StoreKeys.logs, id);
 
-  /// Copies yesterday's meals to today.
-  Future<void> copyYesterdayLogs() async {
+  /// Copies the meals of the day before [day] onto [day] (default today).
+  Future<void> copyYesterdayLogs([DateTime? day]) async {
     final now = DateTime.now();
-    final yesterdayStr = FoodItem.dateFor(now.subtract(const Duration(days: 1)));
-    final todayStr = FoodItem.dateFor(now);
-    final ts = now.millisecondsSinceEpoch;
+    final target = day ?? now;
+    final yesterdayStr = FoodItem.dateFor(
+      DateTime(target.year, target.month, target.day - 1),
+    );
+    final todayStr = FoodItem.dateFor(target);
+    final ts = DateTime(
+      target.year,
+      target.month,
+      target.day,
+      now.hour,
+      now.minute,
+      now.second,
+    ).millisecondsSinceEpoch;
 
     final yesterday = await getLogsForDate(yesterdayStr);
     final copies = <String, Map<String, dynamic>>{};

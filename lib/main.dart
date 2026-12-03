@@ -27,6 +27,15 @@ Future<void> main() async {
   LicenseRegistry.addLicense(() async* {
     final license = await rootBundle.loadString('assets/fonts/OFL.txt');
     yield LicenseEntryWithLineBreaks(['Inter'], license);
+    yield const LicenseEntryWithLineBreaks(
+      ['Indian Nutrient Databank (INDB)'],
+      'Indian dish nutrition values are from the Indian Nutrient Databank '
+      '(INDB): Vijayakumar A, Dubasi HB, Awasthi A, Jaacks LM. Development of '
+      'an Indian Food Composition Database. Current Developments in '
+      'Nutrition, 2024. doi:10.1016/j.cdnut.2024.103790. Published open '
+      'access under a Creative Commons Attribution (CC BY) license. Entries '
+      'were filtered for internal consistency; values were not modified.',
+    );
   });
 
   // All data is on-device. Import anything left from the old guest mode, and

@@ -68,8 +68,7 @@ class WorkoutLog {
   final Ref _ref;
   WorkoutLog(this._ref);
 
-  double get _weightKg =>
-      _ref.read(userProfileProvider).value?.weight ?? 70;
+  double get _weightKg => _ref.read(userProfileProvider).value?.weight ?? 70;
 
   String get _date => FoodItem.dateFor(_ref.read(selectedDateProvider));
 

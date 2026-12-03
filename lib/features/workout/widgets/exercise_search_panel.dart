@@ -40,8 +40,11 @@ class _ExerciseSearchPanelState extends ConsumerState<ExerciseSearchPanel> {
       });
 
     // Let the user log something that isn't in the catalog.
-    final custom = _query.trim().isNotEmpty &&
-            !results.any((e) => e.name.toLowerCase() == _query.trim().toLowerCase())
+    final custom =
+        _query.trim().isNotEmpty &&
+            !results.any(
+              (e) => e.name.toLowerCase() == _query.trim().toLowerCase(),
+            )
         ? CatalogExercise(_capitalise(_query.trim()), 'Other')
         : null;
 
@@ -58,8 +61,13 @@ class _ExerciseSearchPanelState extends ConsumerState<ExerciseSearchPanel> {
             style: AppTheme.text.body,
             decoration: InputDecoration(
               hintText: 'Search exercise…',
-              hintStyle: AppTheme.text.body.copyWith(color: AppTheme.textDisabled),
-              prefixIcon: Icon(Icons.search_rounded, color: AppTheme.textSecondary),
+              hintStyle: AppTheme.text.body.copyWith(
+                color: AppTheme.textDisabled,
+              ),
+              prefixIcon: Icon(
+                Icons.search_rounded,
+                color: AppTheme.textSecondary,
+              ),
               filled: true,
               fillColor: AppTheme.surface,
               border: OutlineInputBorder(
@@ -75,10 +83,7 @@ class _ExerciseSearchPanelState extends ConsumerState<ExerciseSearchPanel> {
         ),
         Expanded(
           child: ListView(
-            padding: EdgeInsets.only(
-              top: Space.s16,
-              bottom: Space.s24,
-            ),
+            padding: EdgeInsets.only(top: Space.s16, bottom: Space.s24),
             children: [
               if (custom != null || results.isNotEmpty)
                 InsetGroup(

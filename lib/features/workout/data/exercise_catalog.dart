@@ -14,7 +14,8 @@ class CatalogExercise {
   });
 
   /// Stable id used for the exercise library (so PRs accumulate per exercise).
-  String get id => 'ex_${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}';
+  String get id =>
+      'ex_${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}';
 }
 
 /// Muscle groups offered in the quick-log sheet.
@@ -87,9 +88,19 @@ const kExerciseCatalog = <CatalogExercise>[
   CatalogExercise('Treadmill', 'Cardio', isCardio: true, isBodyweight: true),
   CatalogExercise('Walking', 'Cardio', isCardio: true, isBodyweight: true),
   CatalogExercise('Cycling', 'Cardio', isCardio: true, isBodyweight: true),
-  CatalogExercise('Rowing Machine', 'Cardio', isCardio: true, isBodyweight: true),
+  CatalogExercise(
+    'Rowing Machine',
+    'Cardio',
+    isCardio: true,
+    isBodyweight: true,
+  ),
   CatalogExercise('Elliptical', 'Cardio', isCardio: true, isBodyweight: true),
-  CatalogExercise('Stair Climber', 'Cardio', isCardio: true, isBodyweight: true),
+  CatalogExercise(
+    'Stair Climber',
+    'Cardio',
+    isCardio: true,
+    isBodyweight: true,
+  ),
   CatalogExercise('Swimming', 'Cardio', isCardio: true, isBodyweight: true),
   CatalogExercise('Jump Rope', 'Cardio', isCardio: true, isBodyweight: true),
   CatalogExercise('HIIT', 'Cardio', isCardio: true, isBodyweight: true),

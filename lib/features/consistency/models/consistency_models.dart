@@ -28,7 +28,17 @@ typedef ConsistencyTier = StreakTier;
 typedef StreakLevel = StreakTier;
 
 extension StreakTierExtension on StreakTier {
-  /// Displayed on the Streak Page (Weight-based)
+  /// The level's name, shown everywhere a level is named.
+  String get efficiencyLabel => switch (this) {
+    StreakTier.lightDumbbell => 'Bronze Efficiency',
+    StreakTier.heavyDumbbell => 'Silver Efficiency',
+    StreakTier.barbell => 'Gold Efficiency',
+    StreakTier.onePlateBarbell => 'Platinum Efficiency',
+    StreakTier.twoPlateBarbell => 'Diamond Efficiency',
+    StreakTier.fourPlateBarbell => 'Diamond Efficiency',
+  };
+
+  /// What the 3D model shows at this level (used as a secondary label).
   String get streakLabel => switch (this) {
     StreakTier.lightDumbbell => 'Light Dumbbell',
     StreakTier.heavyDumbbell => 'Heavy Dumbbell',
@@ -173,7 +183,7 @@ class ConsistencySnapshot {
     return ((currentStreak - start) / (next.startDays - start)).clamp(0.0, 1.0);
   }
 
-  String get nextLevelLabel => _nextLevel?.streakLabel ?? 'Max efficiency';
+  String get nextLevelLabel => _nextLevel?.efficiencyLabel ?? 'Max efficiency';
 
   int get daysToNextLevel {
     final next = _nextLevel;

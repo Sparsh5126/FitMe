@@ -71,9 +71,33 @@ class FoodActions {
   final Ref _ref;
   FoodActions(this._ref);
 
+  /// Every new log lands on the day selected in the home calendar, so past
+  /// days can be back-filled from any logging path (search, chat, photo,
+  /// barcode, recipes, water). Within that day the entry keeps the current
+  /// time of day, so the list stays in the order things were logged.
+  FoodItem _onSelectedDay(FoodItem food) {
+    final day = _ref.read(selectedDateProvider);
+    final now = DateTime.now();
+    final at = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      now.hour,
+      now.minute,
+      now.second,
+      now.millisecond,
+    );
+    return food.copyWith(
+      dateString: FoodItem.dateFor(day),
+      timestamp: at.millisecondsSinceEpoch,
+    );
+  }
+
   Future<void> logFood(FoodItem food) async {
+    food = _onSelectedDay(food);
     debugPrint(
-      '[NutritionProvider] Logging food: ${food.name} (${food.calories} cals)',
+      '[NutritionProvider] Logging food: ${food.name} (${food.calories} cals) '
+      'on ${food.dateString}',
     );
     await _repo.addLog(food);
 
@@ -87,7 +111,9 @@ class FoodActions {
   /// Does NOT write to recents — recipes are reused from Customs, not Recents.
   Future<void> logRecipe(RecipeModel recipe) async {
     debugPrint('[NutritionProvider] Logging recipe: ${recipe.title}');
-    final logEntry = recipe.toFoodItem(); // unique ID tied to this log event
+    final logEntry = _onSelectedDay(
+      recipe.toFoodItem(),
+    ); // unique ID tied to this log event
     final customTemplate = recipe
         .toCustomMealTemplate(); // stable ID for customs
 
@@ -116,9 +142,11 @@ class FoodActions {
     _triggerAggregates();
   }
 
+  /// Copies the meals of the day before the selected day onto the selected day.
   Future<void> copyYesterdayMeals() async {
-    debugPrint('[NutritionProvider] Copying yesterday meals to today');
-    await _repo.copyYesterdayLogs();
+    final day = _ref.read(selectedDateProvider);
+    debugPrint('[NutritionProvider] Copying previous day meals to $day');
+    await _repo.copyYesterdayLogs(day);
     _triggerAggregates();
   }
 

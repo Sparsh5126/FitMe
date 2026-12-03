@@ -13,11 +13,13 @@ class RecipesScreen extends ConsumerWidget {
   static const _allTags = [
     'breakfast',
     'lunch',
+    'dinner',
     'post-workout',
     'high-protein',
     'budget',
     'quick',
     'vegetarian',
+    'non-veg',
     'high-calorie',
   ];
 

@@ -20,6 +20,8 @@ import 'package:fitme/features/home/home_mode.dart';
 import 'package:fitme/features/home/widgets/week_calendar.dart';
 import 'package:fitme/features/workout/providers/workout_log_provider.dart';
 import 'package:fitme/features/workout/widgets/quick_workout_sheet.dart';
+import 'package:fitme/features/workout/screens/ai_plan_screen.dart';
+import 'package:fitme/features/workout/screens/strength_screen.dart';
 import 'package:fitme/core/theme/app_theme.dart';
 
 class _DismissedMealsNotifier extends Notifier<Set<String>> {
@@ -668,6 +670,28 @@ class _WorkoutPage extends ConsumerWidget {
               icon: Icons.error_outline_rounded,
               text: "Couldn't load workouts: $e",
             ),
+          ),
+        ),
+        const SliverToBoxAdapter(child: GroupHeader('Coach')),
+        SliverToBoxAdapter(
+          child: InsetGroup(
+            separatorIndent: IconTile.separatorIndent,
+            children: [
+              GroupRow(
+                leading: const IconTile(Icons.auto_awesome_outlined, TileColors.purple),
+                title: 'AI Workout Plans',
+                subtitle: 'Generate a weekly plan for your goal',
+                chevron: true,
+                onTap: () => AiPlansScreen.open(context),
+              ),
+              GroupRow(
+                leading: const IconTile(Icons.emoji_events_outlined, TileColors.yellow),
+                title: 'Strength & PRs',
+                subtitle: 'PRs, trends and set analysis',
+                chevron: true,
+                onTap: () => StrengthScreen.open(context),
+              ),
+            ],
           ),
         ),
         SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + Space.s24)),

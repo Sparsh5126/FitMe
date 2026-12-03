@@ -96,11 +96,13 @@ class _AddExerciseSheetState extends ConsumerState<AddExerciseSheet> {
     if (!widget.exercise.isCardio && sets.isEmpty) return;
     setState(() => _saving = true);
     HapticFeedback.mediumImpact();
-    await ref.read(workoutLogProvider).addExercise(
-      exercise: widget.exercise,
-      sets: sets,
-      cardioMinutes: int.tryParse(_minutes.text),
-    );
+    await ref
+        .read(workoutLogProvider)
+        .addExercise(
+          exercise: widget.exercise,
+          sets: sets,
+          cardioMinutes: int.tryParse(_minutes.text),
+        );
     if (mounted) Navigator.pop(context);
   }
 
@@ -134,7 +136,9 @@ class _AddExerciseSheetState extends ConsumerState<AddExerciseSheet> {
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.background,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.xxl)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(Radii.xxl),
+        ),
       ),
       padding: EdgeInsets.fromLTRB(
         Space.page,
@@ -178,7 +182,9 @@ class _AddExerciseSheetState extends ConsumerState<AddExerciseSheet> {
                       child: TextField(
                         controller: _minutes,
                         keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
                         style: numberStyle,
                         decoration: box('Minutes').copyWith(suffixText: 'min'),
                       ),
@@ -209,12 +215,14 @@ class _AddExerciseSheetState extends ConsumerState<AddExerciseSheet> {
                             Expanded(
                               child: TextField(
                                 controller: _rows[i].weight,
-                                keyboardType: const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
                                 style: numberStyle,
-                                decoration: box(ex.isBodyweight ? 'BW' : 'kg')
-                                    .copyWith(suffixText: 'kg'),
+                                decoration: box(
+                                  ex.isBodyweight ? 'BW' : 'kg',
+                                ).copyWith(suffixText: 'kg'),
                               ),
                             ),
                             const SizedBox(width: Space.s8),
@@ -226,12 +234,16 @@ class _AddExerciseSheetState extends ConsumerState<AddExerciseSheet> {
                                   FilteringTextInputFormatter.digitsOnly,
                                 ],
                                 style: numberStyle,
-                                decoration: box('reps').copyWith(suffixText: 'reps'),
+                                decoration: box(
+                                  'reps',
+                                ).copyWith(suffixText: 'reps'),
                               ),
                             ),
                             IconButton(
                               onPressed: _rows.length > 1
-                                  ? () => setState(() => _rows.removeAt(i).dispose())
+                                  ? () => setState(
+                                      () => _rows.removeAt(i).dispose(),
+                                    )
                                   : null,
                               icon: Icon(
                                 Icons.close_rounded,

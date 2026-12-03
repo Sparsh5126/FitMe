@@ -39,7 +39,8 @@ flutter:
   assets:
     - assets/common_foods.json
     - assets/progression_trees.json
-    - assets/brands_india.json
+    - assets/gym_foods.json
+    - assets/indian_foods.json
     # Bundled Inter: google_fonts finds these by file name, so text never
     # falls back to Roboto when the first launch is offline.
     - assets/fonts/

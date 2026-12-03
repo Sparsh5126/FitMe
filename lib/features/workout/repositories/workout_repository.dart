@@ -22,9 +22,9 @@ class WorkoutRepository {
   Stream<Workout?> watchActiveWorkout() {
     return LocalStore.watch(_workouts).map((rows) {
       final today = _today();
-      return _toWorkouts(rows)
-          .where((w) => w.dateString == today && !w.isCompleted)
-          .firstOrNull;
+      return _toWorkouts(
+        rows,
+      ).where((w) => w.dateString == today && !w.isCompleted).firstOrNull;
     });
   }
 
@@ -42,9 +42,9 @@ class WorkoutRepository {
   }
 
   Future<List<Workout>> getWorkoutsForDate(String dateString) async {
-    return _toWorkouts(await LocalStore.all(_workouts))
-        .where((w) => w.dateString == dateString && w.isCompleted)
-        .toList();
+    return _toWorkouts(
+      await LocalStore.all(_workouts),
+    ).where((w) => w.dateString == dateString && w.isCompleted).toList();
   }
 
   Future<List<Workout>> getWorkoutsForRange(

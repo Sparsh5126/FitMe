@@ -233,10 +233,18 @@ class FoodKnowledgeResolver {
     if (_cachedCommonFoods != null) return _cachedCommonFoods!;
     try {
       final commonStr = await rootBundle.loadString('assets/common_foods.json');
-      final brandStr = await rootBundle.loadString('assets/brands_india.json');
+      // Eggs, meat, dairy, oats etc. from USDA FoodData Central; built by
+      // tool/build_gym_foods.py.
+      final gymStr = await rootBundle.loadString('assets/gym_foods.json');
+      // Indian dishes from the Indian Nutrient Databank; built and filtered by
+      // tool/build_indian_foods.py.
+      final indianStr = await rootBundle.loadString('assets/indian_foods.json');
+      // Branded products come from Open Food Facts at search time; the old
+      // bundled brand list had invented values and was removed.
       final merged = [
         ...jsonDecode(commonStr) as List,
-        ...jsonDecode(brandStr) as List,
+        ...jsonDecode(gymStr) as List,
+        ...jsonDecode(indianStr) as List,
       ];
       _cachedCommonFoods = merged
           .map(
@@ -734,55 +742,77 @@ class FoodKnowledgeResolver {
 
   static double _score(List<String> qTokens, List<String> fTokens) {
     if (qTokens.isEmpty || fTokens.isEmpty) return 0;
+    final q = qTokens.map(_phonetic).toList();
+    final f = fTokens.map(_phonetic).toList();
     int fHits = 0;
-    for (final fw in fTokens) {
-      if (qTokens.any(
-        (qw) =>
-            qw == fw || fw.contains(qw) || qw.contains(fw) || _lev(qw, fw) <= 1,
-      )) {
-        fHits++;
-      }
+    for (final fw in f) {
+      if (q.any((qw) => _wordMatch(qw, fw))) fHits++;
     }
     int qHits = 0;
-    for (final qw in qTokens) {
-      if (fTokens.any(
-        (fw) =>
-            qw == fw || fw.contains(qw) || qw.contains(fw) || _lev(qw, fw) <= 1,
-      )) {
-        qHits++;
-      }
+    for (final qw in q) {
+      if (f.any((fw) => _wordMatch(qw, fw))) qHits++;
     }
-    return (fHits / fTokens.length) * 0.65 + (qHits / qTokens.length) * 0.35;
+    return (fHits / f.length) * 0.65 + (qHits / q.length) * 0.35;
   }
 
-  static int _lev(String a, String b) {
+  /// Two (phonetic) words match if equal, one contains the other, or they are
+  /// within a typo budget that grows with length: 1 edit up to 7 letters,
+  /// 2 edits from 8. Words under 3 letters must match exactly.
+  static bool _wordMatch(String qw, String fw) {
+    if (qw == fw) return true;
+    if (qw.length < 3 || fw.length < 3) return false;
+    if (fw.contains(qw) || qw.contains(fw)) return true;
+    final budget = (qw.length >= 8 || fw.length >= 8) ? 2 : 1;
+    return _lev(qw, fw, budget) <= budget;
+  }
+
+  /// Folds common romanised-Hindi spelling variants onto one form, so that
+  /// paneer/panner, chhole/chole, khichri/kichdi, sabzi/subji, rajmah/rajma
+  /// compare as close words. Applied to both the query and food names.
+  static String _phonetic(String w) {
+    var s = w.toLowerCase();
+    s = s
+        .replaceAll('ee', 'i')
+        .replaceAll('oo', 'u')
+        .replaceAll('aa', 'a')
+        .replaceAll('ph', 'f')
+        .replaceAll('z', 'j')
+        .replaceAll('w', 'v')
+        .replaceAll('q', 'k')
+        .replaceAll('ck', 'k');
+    // Aspirates: drop an 'h' that follows a consonant (kh, chh, dh, bh, th…),
+    // and a trailing 'h' (rajmah, dahl→dal is handled by the edit budget).
+    s = s.replaceAllMapped(RegExp(r'([bcdgjklmnprstv])h'), (m) => m[1]!);
+    if (s.length > 3 && s.endsWith('h')) s = s.substring(0, s.length - 1);
+    // Collapse doubled letters (panner → paner, rasgulla → rasgula).
+    s = s.replaceAllMapped(RegExp(r'(.)\1+'), (m) => m[1]!);
+    return s;
+  }
+
+  /// Edit distance, giving up early (returning budget + 1) once it is clear
+  /// the words are further apart than [budget].
+  static int _lev(String a, String b, [int budget = 2]) {
     if (a == b) return 0;
-    if (a.isEmpty) return b.length;
-    if (b.isEmpty) return a.length;
-    if ((a.length - b.length).abs() > 2) return 99;
-    final dp = List.generate(
-      a.length + 1,
-      (i) => List.generate(b.length + 1, (j) => 0),
-    );
-    for (int i = 0; i <= a.length; i++) {
-      dp[i][0] = i;
-    }
-    for (int j = 0; j <= b.length; j++) {
-      dp[0][j] = j;
-    }
+    if ((a.length - b.length).abs() > budget) return budget + 1;
+    var prev = List<int>.generate(b.length + 1, (j) => j);
+    var cur = List<int>.filled(b.length + 1, 0);
     for (int i = 1; i <= a.length; i++) {
+      cur[0] = i;
+      int rowMin = cur[0];
       for (int j = 1; j <= b.length; j++) {
-        dp[i][j] = a[i - 1] == b[j - 1]
-            ? dp[i - 1][j - 1]
-            : 1 +
-                  [
-                    dp[i - 1][j],
-                    dp[i][j - 1],
-                    dp[i - 1][j - 1],
-                  ].reduce((x, y) => x < y ? x : y);
+        final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+        var v = prev[j - 1] + cost;
+        if (prev[j] + 1 < v) v = prev[j] + 1;
+        if (cur[j - 1] + 1 < v) v = cur[j - 1] + 1;
+        cur[j] = v;
+        if (v < rowMin) rowMin = v;
       }
+      if (rowMin > budget) return budget + 1;
+      final t = prev;
+      prev = cur;
+      cur = t;
     }
-    return dp[a.length][b.length];
+    return prev[b.length];
   }
 
   static int _nMap(Map n, List<String> keys) {

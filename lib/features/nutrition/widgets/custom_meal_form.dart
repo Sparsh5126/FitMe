@@ -572,7 +572,7 @@ class _SearchDropdown extends StatelessWidget {
             title: displayName(food.name),
             subtitle:
                 '${formatCount(food.calories)} kcal · '
-                '${food.consumedAmount.toStringAsFixed(0)} ${food.consumedUnit}',
+                '${_QuantityPickerSheetState._fmt(food.consumedAmount)} ${food.consumedUnit}',
             trailing: Icon(
               Icons.add_circle_outline_rounded,
               color: _linkColor,
@@ -600,7 +600,7 @@ class _IngredientTile extends StatelessWidget {
     return GroupRow(
       title: displayName(ingredient.name),
       subtitle:
-          '${ingredient.amount.toStringAsFixed(ingredient.amount == ingredient.amount.roundToDouble() ? 0 : 1)} '
+          '${_QuantityPickerSheetState._fmt(ingredient.amount)} '
           '${ingredient.unit} · ${formatCount(ingredient.calories)} kcal',
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -667,7 +667,7 @@ class _QuantityPickerSheetState extends State<_QuantityPickerSheet> {
   void initState() {
     super.initState();
     _amount = widget.existing?.amount ?? _base;
-    _amountCtrl = TextEditingController(text: _amount.toStringAsFixed(0));
+    _amountCtrl = TextEditingController(text: _fmt(_amount));
   }
 
   @override
@@ -701,8 +701,8 @@ class _QuantityPickerSheetState extends State<_QuantityPickerSheet> {
 
   void _adjust(double delta) {
     setState(() {
-      _amount = (_amount + delta).clamp(1, 9999).toDouble();
-      _amountCtrl.text = _amount.toStringAsFixed(0);
+      _amount = (_amount + delta).clamp(_step, 9999).toDouble();
+      _amountCtrl.text = _fmt(_amount);
     });
   }
 
@@ -772,7 +772,7 @@ class _QuantityPickerSheetState extends State<_QuantityPickerSheet> {
             Text(_getServingInfo(), style: AppTheme.text.bodySecondary),
             const SizedBox(height: Space.s2),
             Text(
-              'Base: ${_base.toStringAsFixed(0)} $_unit = '
+              'Base: ${_fmt(_base)} $_unit = '
               '${formatCount(widget.food.calories)} kcal',
               style: AppTheme.text.label,
             ),
@@ -836,7 +836,13 @@ class _QuantityPickerSheetState extends State<_QuantityPickerSheet> {
     );
   }
 
-  double get _step => _base >= 100 ? 25 : (_base >= 10 ? 5 : 1);
+  // Grams/ml step in 25s or 5s; countable units (piece, katori) in halves.
+  double get _step => _base >= 100 ? 25 : (_base >= 10 ? 5 : 0.5);
+
+  /// 1 → "1", 1.5 → "1.5", 0.25 → "0.25": never rounds a real amount away.
+  static String _fmt(double v) => v % 1 == 0
+      ? v.toInt().toString()
+      : v.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '');
 }
 
 class _CircleBtn extends StatelessWidget {

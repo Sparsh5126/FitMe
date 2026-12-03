@@ -205,4 +205,5 @@ abstract final class StoreKeys {
   static const workouts = 'workouts';
   static const exercises = 'exercises';
   static const userFoods = 'user_foods';
+  static const workoutPlans = 'workout_plans';
 }

@@ -95,7 +95,10 @@ class _QuantitySelectionScreenState
     _scaled = widget.baseFood;
     _amountController.addListener(_onAmountChanged);
     _loadLastUsed();
-    _isOily = isOilyIndianFood(widget.baseFood.name);
+    // An item being edited already carries its oil adjustment in its macros;
+    // applying a level again would stack it on every edit.
+    _isOily = widget.editItemId == null &&
+        isOilyIndianFood(widget.baseFood.name);
     if (_isOily) {
       // Load persisted preference after first frame so ref is ready
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -160,6 +163,15 @@ class _QuantitySelectionScreenState
     ref.read(oilPreferenceProvider.notifier).set(widget.baseFood.name, level);
   }
 
+  /// Grams in one base unit (one katori, piece…). Uses the food's real
+  /// serving weight when known; 100 g is only a last resort.
+  double get _gramsPerBaseUnit {
+    final w = widget.baseFood.servingWeightGrams;
+    final amount = widget.baseFood.consumedAmount;
+    if (w != null && w > 0) return w / (amount > 0 ? amount : 1);
+    return 100.0;
+  }
+
   double _getEquivalentBaseAmount(double inputAmount, String inputUnit) {
     if (inputUnit == widget.baseFood.consumedUnit) return inputAmount;
     final baseUnit = widget.baseFood.consumedUnit;
@@ -181,7 +193,7 @@ class _QuantitySelectionScreenState
     if (!isW(baseUnit) && isW(inputUnit)) {
       double grams = inputAmount;
       if (inputUnit == 'kg' || inputUnit == 'l') grams *= 1000;
-      return grams / 100.0;
+      return grams / _gramsPerBaseUnit;
     }
     return inputAmount;
   }
@@ -206,14 +218,14 @@ class _QuantitySelectionScreenState
     } else if (isW(oldUnit) && !isW(newUnit)) {
       final weightPerServing = isW(widget.baseFood.consumedUnit)
           ? widget.baseFood.consumedAmount
-          : 100.0;
+          : _gramsPerBaseUnit;
       double grams = currentVal;
       if (oldUnit == 'kg' || oldUnit == 'l') grams *= 1000;
       newVal = grams / weightPerServing;
     } else if (!isW(oldUnit) && isW(newUnit)) {
       final weightPerServing = isW(widget.baseFood.consumedUnit)
           ? widget.baseFood.consumedAmount
-          : 100.0;
+          : _gramsPerBaseUnit;
       newVal = currentVal * weightPerServing;
       if (newUnit == 'kg' || newUnit == 'l') newVal /= 1000;
     }
