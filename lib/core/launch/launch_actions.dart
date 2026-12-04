@@ -9,6 +9,7 @@ import 'package:quick_actions/quick_actions.dart';
 import 'package:fitme/core/launch/home_widget_sync.dart';
 import 'package:fitme/features/app_shell.dart';
 import 'package:fitme/features/home/home_mode.dart';
+import 'package:fitme/features/notifications/notification_service.dart';
 import 'package:fitme/features/search/search_chat_screen.dart';
 import 'package:fitme/features/workout/widgets/quick_workout_sheet.dart';
 
@@ -74,6 +75,20 @@ class _LaunchActionsListenerState extends ConsumerState<LaunchActionsListener>
               icon: a.androidIcon,
             ),
       ]);
+    }
+    if (_mobile) {
+      // One evening reminder when little is logged; re-plan on every change.
+      ref.listenManual<({bool enabled, int kcal})?>(logReminderStateProvider, (
+        prev,
+        next,
+      ) {
+        if (next != null && next != prev) {
+          NotificationService.syncLogReminder(
+            enabled: next.enabled,
+            todayKcal: next.kcal,
+          );
+        }
+      }, fireImmediately: true);
     }
     if (_android) {
       HomeWidget.initiallyLaunchedFromHomeWidget().then(

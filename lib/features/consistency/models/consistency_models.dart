@@ -35,7 +35,7 @@ extension StreakTierExtension on StreakTier {
     StreakTier.barbell => 'Gold Efficiency',
     StreakTier.onePlateBarbell => 'Platinum Efficiency',
     StreakTier.twoPlateBarbell => 'Diamond Efficiency',
-    StreakTier.fourPlateBarbell => 'Diamond Efficiency',
+    StreakTier.fourPlateBarbell => 'Obsidian Efficiency',
   };
 
   /// What the 3D model shows at this level (used as a secondary label).

@@ -375,6 +375,7 @@ class _DietSummaryCard extends StatelessWidget {
                   progress: goal <= 0 ? 0 : eaten / goal,
                   value: formatCount(left.abs()),
                   caption: over ? 'kcal over' : 'kcal left',
+                  detail: 'Goal ${formatCount(goal)}',
                   color: over ? AppTheme.error : AppTheme.caloriesColor,
                 ),
                 const SizedBox(width: Space.s20),

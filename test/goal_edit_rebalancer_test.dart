@@ -123,6 +123,40 @@ void main() {
       expect(after.dynamicCalories, 1800); // -600 / 3
     });
 
+    test('a partly logged day does not raise the goal', () async {
+      await base();
+      // Only a 300 kcal breakfast logged on Tuesday: an unfinished log.
+      await repo.addLog(meal('2026-12-08', 300));
+      await RebalancerService.runIfDue(now: thursday);
+      final after = (await ProfileRepository.get())!;
+      expect(after.dynamicCalories, 2000);
+    });
+
+    test('a partly logged day is skipped, full days still balance', () async {
+      await base();
+      await repo.addLog(meal('2026-12-07', 2600)); // 600 over
+      await repo.addLog(meal('2026-12-08', 300)); // unfinished: skipped
+      await RebalancerService.runIfDue(now: thursday);
+      final after = (await ProfileRepository.get())!;
+      expect(after.dynamicCalories, 1800); // -600 / 3
+    });
+
+    test('a day with exactly 500 kcal does not count', () async {
+      await base();
+      await repo.addLog(meal('2026-12-08', 500));
+      await RebalancerService.runIfDue(now: thursday);
+      final after = (await ProfileRepository.get())!;
+      expect(after.dynamicCalories, 2000);
+    });
+
+    test('a day just over 500 kcal counts', () async {
+      await base();
+      await repo.addLog(meal('2026-12-08', 501)); // 1499 under
+      await RebalancerService.runIfDue(now: thursday);
+      final after = (await ProfileRepository.get())!;
+      expect(after.dynamicCalories, 2400); // +500 capped at +20%
+    });
+
     test('water-only days do not count as logged', () async {
       await base();
       await repo.addLog(meal('2026-12-08', 0));

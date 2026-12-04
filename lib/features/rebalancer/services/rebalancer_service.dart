@@ -5,6 +5,13 @@ import 'package:fitme/features/nutrition/repositories/nutrition_repository.dart'
 class RebalancerService {
   static final _repo = NutritionRepository();
 
+  /// A day counts toward the weekly balance only when more than this many
+  /// kcal are logged; at or below it the day is treated as not logged.
+  static const minLoggedKcal = 500;
+
+  /// Bump when the balancing rules change.
+  static const rules = 2;
+
   // ─────────────────────────────────────────
   // CALL THIS ON APP OPEN
   // Checks if rebalance is due and runs it
@@ -19,8 +26,9 @@ class RebalancerService {
     final today = _dateStr(at);
     final lastRun = data['rebalancerLastRun'] as String? ?? '';
 
-    // Already ran today — skip
-    if (lastRun == today) return;
+    // Already ran today with the current rules — skip. A rules change re-runs
+    // once so a goal set by the old rules is corrected the same day.
+    if (lastRun == today && data['rebalancerRules'] == rules) return;
 
     // Monday reset: restore dynamic goals to base goals
     if (at.weekday == DateTime.monday) {
@@ -42,6 +50,7 @@ class RebalancerService {
       'dynamicCarbs': profile.dailyCarbs,
       'dynamicFats': profile.dailyFats,
       'rebalancerLastRun': today,
+      'rebalancerRules': rules,
     });
   }
 
@@ -67,28 +76,40 @@ class RebalancerService {
     if (daysElapsed == 0 || daysRemaining == 0) {
       await ProfileRepository.update({
         'rebalancerLastRun': today,
+      'rebalancerRules': rules,
       });
       return;
     }
 
     // Actual consumed Mon–yesterday, only on days with food logged.
-    // A day with nothing logged (including days before the user started) is
-    // unknown, not 0 kcal, so it's left out of both target and actual.
-    // Otherwise a new user, or one who skipped logging, gets a large
-    // "catch-up" surplus they never earned.
+    // A day with nothing logged (including days before the user started), or
+    // with [minLoggedKcal] or less, is unknown, not a day of near-zero eating,
+    // so it's left out of both target and actual. Otherwise a gap in logging
+    // gets a large "catch-up" surplus the user never earned.
     final todayStr = _dateStr(now);
+    final byDay = <String, ({double kcal, double p, double c, double f})>{};
+    for (final log in logs) {
+      if (log.dateString.compareTo(todayStr) >= 0) continue;
+      final d = byDay[log.dateString] ?? (kcal: 0.0, p: 0.0, c: 0.0, f: 0.0);
+      byDay[log.dateString] = (
+        kcal: d.kcal + log.calories,
+        p: d.p + log.protein,
+        c: d.c + log.carbs,
+        f: d.f + log.fats,
+      );
+    }
     final loggedDays = <String>{};
     double actualCalories = 0,
         actualProtein = 0,
         actualCarbs = 0,
         actualFats = 0;
-    for (final log in logs) {
-      if (log.dateString.compareTo(todayStr) >= 0) continue;
-      if (log.calories > 0) loggedDays.add(log.dateString);
-      actualCalories += log.calories;
-      actualProtein += log.protein;
-      actualCarbs += log.carbs;
-      actualFats += log.fats;
+    for (final e in byDay.entries) {
+      if (e.value.kcal <= minLoggedKcal) continue;
+      loggedDays.add(e.key);
+      actualCalories += e.value.kcal;
+      actualProtein += e.value.p;
+      actualCarbs += e.value.c;
+      actualFats += e.value.f;
     }
 
     if (loggedDays.isEmpty) {
@@ -133,6 +154,7 @@ class RebalancerService {
       'dynamicCarbs': cappedCarbs,
       'dynamicFats': cappedFats,
       'rebalancerLastRun': today,
+      'rebalancerRules': rules,
     });
   }
 

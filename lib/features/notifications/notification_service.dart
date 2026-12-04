@@ -9,6 +9,17 @@ class NotificationService {
   static const _channelId = 'fitme_main';
   static const _channelName = 'FitMe Notifications';
 
+  static bool _ready = false;
+
+  /// Notification id of the evening "log your food" reminder.
+  static const logReminderId = 20;
+
+  /// The reminder fires only if today has this many kcal logged or fewer.
+  static const logReminderMaxKcal = 500;
+
+  /// Local hour the reminder fires at.
+  static const logReminderHour = 20;
+
   // ─────────────────────────────────────────
   // INIT — call once in main.dart
   // ─────────────────────────────────────────
@@ -25,6 +36,70 @@ class NotificationService {
     await _plugin.initialize(
       const InitializationSettings(android: android, iOS: ios),
     );
+    _ready = true;
+  }
+
+  /// Asks for permission to post notifications (Android 13+ and iOS).
+  static Future<bool> requestPermission() async {
+    if (!_ready) return false;
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android != null) {
+      return await android.requestNotificationsPermission() ?? false;
+    }
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    return await ios?.requestPermissions(alert: true, sound: true) ?? false;
+  }
+
+  /// When the next log reminder should fire, or null for none: today at
+  /// [logReminderHour] while today is still at or under [logReminderMaxKcal],
+  /// otherwise tomorrow at that hour (nothing is logged for tomorrow yet).
+  /// Only one reminder is ever pending, so there is at most one a day.
+  static DateTime? nextLogReminder({
+    required bool enabled,
+    required int todayKcal,
+    required DateTime now,
+  }) {
+    if (!enabled) return null;
+    final today = DateTime(now.year, now.month, now.day, logReminderHour);
+    if (now.isBefore(today) && todayKcal <= logReminderMaxKcal) return today;
+    return DateTime(now.year, now.month, now.day + 1, logReminderHour);
+  }
+
+  /// Keeps the single pending log reminder in step with today's logs.
+  static Future<void> syncLogReminder({
+    required bool enabled,
+    required int todayKcal,
+  }) async {
+    if (!_ready) return;
+    try {
+      await _plugin.cancel(logReminderId);
+      final at = nextLogReminder(
+        enabled: enabled,
+        todayKcal: todayKcal,
+        now: DateTime.now(),
+      );
+      if (at == null) return;
+      await _plugin.zonedSchedule(
+        logReminderId,
+        "Log today's food?",
+        'Not much is logged yet today. Add your meals so your week stays accurate.',
+        // An absolute instant, so the device's own time zone is respected.
+        tz.TZDateTime.from(at, tz.UTC),
+        _channel(),
+        // Inexact: needs no exact-alarm permission; a few minutes late is fine.
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (_) {
+      // No permission or a plugin failure: a reminder is not worth a crash.
+    }
   }
 
   // ─────────────────────────────────────────

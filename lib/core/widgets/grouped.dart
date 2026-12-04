@@ -298,6 +298,9 @@ class SummaryRing extends StatelessWidget {
   final Color color;
   final double size;
 
+  /// Optional quieter line under the caption, e.g. the goal.
+  final String? detail;
+
   const SummaryRing({
     super.key,
     required this.progress,
@@ -305,6 +308,7 @@ class SummaryRing extends StatelessWidget {
     required this.caption,
     required this.color,
     this.size = 136,
+    this.detail,
   });
 
   @override
@@ -348,6 +352,17 @@ class SummaryRing extends StatelessWidget {
                   ),
                 ),
                 Text(caption, style: AppTheme.text.caption),
+                if (detail != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      detail!,
+                      style: AppTheme.text.caption.copyWith(
+                        color: AppTheme.textSecondary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ],

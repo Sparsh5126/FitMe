@@ -1,11 +1,12 @@
 package com.example.fitme
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -60,18 +61,42 @@ class FitMeWidgetProvider : HomeWidgetProvider() {
 
                 setOnClickPendingIntent(
                     R.id.widget_root,
-                    HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("fitme://home")),
+                    launch(context, "home"),
                 )
                 setOnClickPendingIntent(
                     R.id.widget_scan,
-                    HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("fitme://scan")),
+                    launch(context, "scan"),
                 )
                 setOnClickPendingIntent(
                     R.id.widget_chat,
-                    HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("fitme://chat")),
+                    launch(context, "chat"),
                 )
             }
             appWidgetManager.updateAppWidget(id, views)
         }
+    }
+
+    /**
+     * Opens the app at fitme://<target>. Built here rather than with the
+     * plugin's HomeWidgetLaunchIntent, which sets a background-start option
+     * that Android 15 rejects when the PendingIntent is created, crashing the
+     * widget. The action is the one the plugin listens for, so taps still
+     * reach Dart through HomeWidget.widgetClicked.
+     */
+    private fun launch(context: Context, target: String): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            action = LAUNCH_ACTION
+            data = Uri.parse("fitme://$target")
+        }
+        return PendingIntent.getActivity(
+            context,
+            target.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private companion object {
+        const val LAUNCH_ACTION = "es.antonborri.home_widget.action.LAUNCH"
     }
 }

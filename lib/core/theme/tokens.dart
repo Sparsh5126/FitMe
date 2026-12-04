@@ -126,17 +126,21 @@ abstract final class FixedColors {
   /// Base for drop shadows; apply alpha at the call site.
   static const Color shadow = Colors.black;
 
-  /// 3D streak model. Barbell plates use competition bumper colors (as on a
-  /// real platform, loaded red → blue → yellow → green from the inside out);
-  /// dumbbell heads are graphite rubber; collars carry the FitMe orange.
+  /// 3D streak model. Each efficiency level is cast in the material it is
+  /// named after: Bronze and Silver dumbbells, a Gold bar, then Platinum,
+  /// Diamond and Obsidian plates. Collars carry the FitMe orange.
   static const Color steelLight = Color(0xFFF5F5F5); // chrome sleeves, bar
-  static const Color graphite = Color(0xFF4A4A50); // dumbbell heads
-  static const Color plateRed = Color(0xFFD9443B);
-  static const Color plateBlue = Color(0xFF2F6FDB);
-  static const Color plateYellow = Color(0xFFF2B42B);
-  static const Color plateGreen = Color(0xFF2E9E5B);
   static const Color collar = Color(0xFFFF9500);
-  static const Color plateLabel = Color(0xE6FFFFFF); // "FITME" on plates
+  static const Color bronze = Color(0xFFC07A3E);
+  static const Color silver = Color(0xFFB4B9C1);
+  static const Color gold = Color(0xFFFFC433);
+  static const Color platinum = Color(0xFFF1F3F6);
+  static const Color diamond = Color(0xFFCDF3FC);
+  static const Color diamondDeep = Color(0xFF9FE4F6);
+  static const Color obsidian = Color(0xFF2B2234);
+  static const Color obsidianSheen = Color(0xFF3D3050);
+  static const Color plateLabel = Color(0xE6FFFFFF); // "FITME" on dark plates
+  static const Color plateLabelDark = Color(0xCC1C1C1E); // on light plates
 }
 
 /// Fills for row icon tiles (the small rounded squares in grouped lists, as

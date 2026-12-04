@@ -1,12 +1,13 @@
 import 'dart:developer' as dev;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show LicenseRegistry, LicenseEntryWithLineBreaks;
+import 'package:flutter/foundation.dart' show LicenseRegistry, LicenseEntryWithLineBreaks, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fitme/core/launch/launch_actions.dart';
+import 'package:fitme/features/notifications/notification_service.dart';
 import 'package:fitme/core/theme/managers/theme_manager.dart';
 import 'package:fitme/core/theme/providers/theme_provider.dart';
 import 'package:fitme/features/app_shell.dart';
@@ -44,6 +45,13 @@ Future<void> main() async {
   await LegacyDataImport.runOnce();
   await AiKeyService.load();
   await UsdaKeyService.load();
+  if (!kIsWeb) {
+    try {
+      await NotificationService.init();
+    } catch (e) {
+      dev.log('[Main] Notifications unavailable: $e', name: 'App');
+    }
+  }
 
   // Load custom and saved theme preferences
   try {

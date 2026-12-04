@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fitme/features/notifications/notification_service.dart';
 import 'package:fitme/core/theme/managers/theme_manager.dart';
 import 'package:fitme/core/models/user_profile.dart';
 import 'package:fitme/features/dashboard/providers/user_provider.dart';
@@ -42,6 +43,19 @@ class SettingsScreen extends ConsumerWidget {
                         value: profile.morningReminderEnabled,
                         onChanged: (v) =>
                             _update(ref, profile, morningReminderEnabled: v),
+                      ),
+                    ),
+                    _SettingsRow(
+                      leading: Icons.edit_note_outlined,
+                      tileColor: TileColors.blue,
+                      title: 'Log Reminder',
+                      subtitle: 'One nudge at 8 PM if 500 kcal or less is logged',
+                      trailing: Switch(
+                        value: profile.logReminderEnabled,
+                        onChanged: (v) async {
+                          if (v) await NotificationService.requestPermission();
+                          await _update(ref, profile, logReminderEnabled: v);
+                        },
                       ),
                     ),
                     _SettingsRow(
@@ -111,12 +125,14 @@ class SettingsScreen extends ConsumerWidget {
     bool? morningReminderEnabled,
     bool? streakAlertsEnabled,
     bool? rebalancerUpdatesEnabled,
+    bool? logReminderEnabled,
   }) async {
     HapticFeedback.selectionClick();
     final updated = profile.copyWith(
       morningReminderEnabled: morningReminderEnabled,
       streakAlertsEnabled: streakAlertsEnabled,
       rebalancerUpdatesEnabled: rebalancerUpdatesEnabled,
+      logReminderEnabled: logReminderEnabled,
     );
     await ProfileRepository.save(updated);
   }

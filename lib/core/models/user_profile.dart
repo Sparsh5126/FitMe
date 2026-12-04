@@ -27,6 +27,7 @@ class UserProfile {
   final bool morningReminderEnabled;
   final bool streakAlertsEnabled;
   final bool rebalancerUpdatesEnabled;
+  final bool logReminderEnabled;
 
   final int smartLoggerUsedToday;
   final String smartLoggerLastResetDate;
@@ -89,6 +90,7 @@ class UserProfile {
     this.morningReminderEnabled = true,
     this.streakAlertsEnabled = true,
     this.rebalancerUpdatesEnabled = true,
+    this.logReminderEnabled = true,
     this.smartLoggerUsedToday = 0,
     this.smartLoggerLastResetDate = '',
     this.currentStreak = 0,
@@ -268,6 +270,7 @@ class UserProfile {
     'morningReminderEnabled': morningReminderEnabled,
     'streakAlertsEnabled': streakAlertsEnabled,
     'rebalancerUpdatesEnabled': rebalancerUpdatesEnabled,
+    'logReminderEnabled': logReminderEnabled,
     'smartLoggerUsedToday': smartLoggerUsedToday,
     'smartLoggerLastResetDate': smartLoggerLastResetDate,
     'currentStreak': currentStreak,
@@ -303,6 +306,7 @@ class UserProfile {
     morningReminderEnabled: map['morningReminderEnabled'] ?? true,
     streakAlertsEnabled: map['streakAlertsEnabled'] ?? true,
     rebalancerUpdatesEnabled: map['rebalancerUpdatesEnabled'] ?? true,
+    logReminderEnabled: map['logReminderEnabled'] ?? true,
     smartLoggerUsedToday: map['smartLoggerUsedToday']?.toInt() ?? 0,
     smartLoggerLastResetDate: map['smartLoggerLastResetDate'] ?? '',
     currentStreak: map['currentStreak']?.toInt() ?? 0,
@@ -338,6 +342,7 @@ class UserProfile {
     bool? morningReminderEnabled,
     bool? streakAlertsEnabled,
     bool? rebalancerUpdatesEnabled,
+    bool? logReminderEnabled,
     int? smartLoggerUsedToday,
     String? smartLoggerLastResetDate,
     int? currentStreak,
@@ -373,6 +378,7 @@ class UserProfile {
     streakAlertsEnabled: streakAlertsEnabled ?? this.streakAlertsEnabled,
     rebalancerUpdatesEnabled:
         rebalancerUpdatesEnabled ?? this.rebalancerUpdatesEnabled,
+    logReminderEnabled: logReminderEnabled ?? this.logReminderEnabled,
     smartLoggerUsedToday: smartLoggerUsedToday ?? this.smartLoggerUsedToday,
     smartLoggerLastResetDate:
         smartLoggerLastResetDate ?? this.smartLoggerLastResetDate,

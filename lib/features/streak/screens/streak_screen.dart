@@ -232,15 +232,22 @@ class Face {
 
 class True3DGeometry {
   static const Color silverSleeve = FixedColors.steelLight;
-  static const Color darkIron = FixedColors.graphite;
   static const Color collar = FixedColors.collar;
-  // Inside → out, like a loaded competition bar.
-  static const List<Color> plates = [
-    FixedColors.plateRed,
-    FixedColors.plateBlue,
-    FixedColors.plateYellow,
-    FixedColors.plateGreen,
-  ];
+  static const Color bronze = FixedColors.bronze;
+  static const Color silver = FixedColors.silver;
+  static const Color gold = FixedColors.gold;
+
+  /// Plate colors per barbell level, inside → out, in that level's material.
+  static List<Color> platesFor(int level) => switch (level) {
+    3 => const [FixedColors.platinum],
+    4 => const [FixedColors.diamond, FixedColors.diamondDeep],
+    _ => const [
+      FixedColors.obsidian,
+      FixedColors.obsidianSheen,
+      FixedColors.obsidian,
+      FixedColors.obsidianSheen,
+    ],
+  };
 
   static void _addCylinder(
     List<Face> faces,
@@ -292,21 +299,33 @@ class True3DGeometry {
   static List<Face> build(int level) {
     List<Face> faces = [];
     if (level == 0) {
-      _addCylinder(faces, 0.0, 0.28, 0.05, darkIron);
-      _addCylinder(faces, -0.18, 0.08, 0.16, darkIron, labelLeft: "FITME");
-      _addCylinder(faces, 0.18, 0.08, 0.16, darkIron, labelRight: "FITME");
+      // Bronze: a light dumbbell, cast in bronze.
+      _addCylinder(faces, 0.0, 0.28, 0.05, bronze);
+      _addCylinder(faces, -0.18, 0.08, 0.16, bronze, labelLeft: "FITME");
+      _addCylinder(faces, 0.18, 0.08, 0.16, bronze, labelRight: "FITME");
     } else if (level == 1) {
+      // Silver: a heavier dumbbell with silver heads on a chrome handle.
       _addCylinder(faces, 0.0, 0.26, 0.04, silverSleeve);
-      _addCylinder(faces, -0.15, 0.04, 0.22, darkIron);
-      _addCylinder(faces, -0.19, 0.04, 0.22, darkIron, labelLeft: "FITME");
+      _addCylinder(faces, -0.15, 0.04, 0.22, silver);
+      _addCylinder(faces, -0.19, 0.04, 0.22, silver, labelLeft: "FITME");
       _addCylinder(faces, -0.22, 0.02, 0.10, silverSleeve);
-      _addCylinder(faces, 0.15, 0.04, 0.22, darkIron);
-      _addCylinder(faces, 0.19, 0.04, 0.22, darkIron, labelRight: "FITME");
+      _addCylinder(faces, 0.15, 0.04, 0.22, silver);
+      _addCylinder(faces, 0.19, 0.04, 0.22, silver, labelRight: "FITME");
       _addCylinder(faces, 0.22, 0.02, 0.10, silverSleeve);
     } else {
-      _addCylinder(faces, 0.0, 1.0, 0.035, silverSleeve);
+      // Gold: the bare bar is gold. From Platinum up the bar is chrome and
+      // the plates carry the level's material.
+      final bar = level == 2 ? gold : silverSleeve;
+      final plates = level >= 3 ? platesFor(level) : const <Color>[];
+      _addCylinder(faces, 0.0, 1.0, 0.035, bar);
       _addCylinder(faces, -0.52, 0.04, 0.07, collar);
       _addCylinder(faces, 0.52, 0.04, 0.07, collar);
+
+      if (level == 2) {
+        // Gold: one small gold plate on each side.
+        _addCylinder(faces, -0.565, 0.05, 0.20, gold, labelLeft: "FITME");
+        _addCylinder(faces, 0.565, 0.05, 0.20, gold, labelRight: "FITME");
+      }
 
       if (level >= 3) {
         _addCylinder(
@@ -352,13 +371,13 @@ class True3DGeometry {
       }
 
       double outerSleeveStart = level == 2
-          ? 0.54
+          ? 0.59
           : (level == 3 ? 0.60 : (level == 4 ? 0.66 : 0.75));
       double sleeveLength = 0.95 - outerSleeveStart;
       double sleeveCenter = outerSleeveStart + (sleeveLength / 2);
 
-      _addCylinder(faces, -sleeveCenter, sleeveLength, 0.05, silverSleeve);
-      _addCylinder(faces, sleeveCenter, sleeveLength, 0.05, silverSleeve);
+      _addCylinder(faces, -sleeveCenter, sleeveLength, 0.05, bar);
+      _addCylinder(faces, sleeveCenter, sleeveLength, 0.05, bar);
     }
     return faces;
   }
@@ -584,13 +603,20 @@ class True3DPainter extends CustomPainter {
           -(normal.x * lightDir.x +
               normal.y * lightDir.y +
               normal.z * lightDir.z);
-      double intensity = 0.65 + 0.55 * dot.clamp(0.0, 1.0);
-
+      // Shadowed faces dim the material; lit faces brighten it toward white
+      // (a highlight) instead of clipping, so pale metals keep their hue.
+      final light = dot.clamp(0.0, 1.0);
+      final shade = 0.78 + 0.22 * light;
+      final highlight = 0.30 * light * light;
+      int ch(int c) => ((c * shade) + (255 - c * shade) * highlight)
+          .round()
+          .clamp(0, 255);
+      final base = face.baseColor;
       face.renderColor = Color.fromARGB(
         255,
-        (face.baseColor.red * intensity).round().clamp(0, 255),
-        (face.baseColor.green * intensity).round().clamp(0, 255),
-        (face.baseColor.blue * intensity).round().clamp(0, 255),
+        ch((base.r * 255).round()),
+        ch((base.g * 255).round()),
+        ch((base.b * 255).round()),
       );
 
       double sumZ = 0;
@@ -649,6 +675,11 @@ class True3DPainter extends CustomPainter {
         double pixelRadius = face.radius! * scale * 0.70;
         double fontSize = math.max(1.0, pixelRadius * 0.45);
 
+        // Light materials (silver, platinum, diamond) get a dark label.
+        final labelColor = face.baseColor.computeLuminance() > 0.45
+            ? FixedColors.plateLabelDark
+            : FixedColors.plateLabel;
+
         void drawArc(String text, bool isTop) {
           final totalAngle = math.pi * 0.65;
           final startAngle = isTop ? -totalAngle / 2 : totalAngle / 2;
@@ -659,14 +690,14 @@ class True3DPainter extends CustomPainter {
             final fraction = text.length > 1 ? i / (text.length - 1) : 0.5;
             final angle = startAngle + fraction * (endAngle - startAngle);
 
-            final cacheKey = '$char-${fontSize.round()}';
+            final cacheKey = '$char-${fontSize.round()}-${labelColor.toARGB32()}';
             TextPainter? tp = _textCache[cacheKey];
             if (tp == null) {
               tp = TextPainter(
                 text: TextSpan(
                   text: char,
                   style: TextStyle(
-                    color: FixedColors.plateLabel,
+                    color: labelColor,
                     fontSize: fontSize,
                     fontWeight: FontWeight.w900,
                     fontFamily: 'Arial',
@@ -877,7 +908,7 @@ class _ProgressionLevels extends StatelessWidget {
                         fontWeight: FontWeights.medium,
                       ),
                     ),
-                    Text('${level.streakLabel} · $durationText', style: AppTheme.text.label),
+                    Text(durationText, style: AppTheme.text.label),
                   ],
                 ),
               ),

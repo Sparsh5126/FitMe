@@ -108,3 +108,15 @@ abstract final class HomeWidgetSync {
     }
   }
 }
+
+/// What the evening log reminder needs: whether it's on, and today's kcal.
+/// Null until today's logs and the profile have loaded.
+final logReminderStateProvider = Provider<({bool enabled, int kcal})?>((ref) {
+  final logs = ref.watch(todayLogsProvider).value;
+  final profile = ref.watch(userProfileProvider).value;
+  if (logs == null || profile == null) return null;
+  return (
+    enabled: profile.logReminderEnabled,
+    kcal: logs.fold<int>(0, (s, f) => s + f.calories),
+  );
+});
